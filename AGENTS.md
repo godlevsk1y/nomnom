@@ -1,6 +1,6 @@
 NomNom is a culinary catalog of dishes, ingredients, photos, and recipes.
 
-- Before changing product behavior, read the [customer requirements](requirements.md).
+- Before changing product behavior, read the [customer requirements](requirements.md) and [first-version requirements](docs/first-version.md).
 - When a task matches a skill in [.agents/skills/](.agents/skills/), read its `SKILL.md` before acting.
 
 ## Agent skills
