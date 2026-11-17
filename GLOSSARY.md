@@ -29,7 +29,7 @@ The user who created a product, dish, or recipe.
 Each record has one author, whose authorship remains unchanged after edits.
 
 **Administrator**:
-A user role with permission to manage users and all catalog content.
+A user role with permission to manage all catalog content, without permission to administer other Users or Accounts.
 
 **Manager**:
 A user role with permission to manage products and view dishes and recipes.

@@ -219,19 +219,32 @@ Voluntary sign-out requires no additional confirmation.
 The existing confirmations for dish, product, and recipe deletion and recipe editing remain required.
 The first version adds no confirmations for creating records or saving other catalog edits.
 
+## Initial Administrator appointment
+
+During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
+Ordinary registration assigns the Chef role.
+The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
+The system applies registration validation rules to those names, login, and password.
+An operator appoints and changes roles outside the user application after initial setup.
+Deployment against a nonempty Account store does not create another Administrator or reset existing credentials.
+Concurrent initial deployments must create exactly one initial Administrator.
+Handling missing or invalid provisioning data is deferred to later implementation design.
+See the [catalog-only administration decision](adr/0005-catalog-only-administration.md) for this separation of permissions.
+
 ## User permissions
 
 Users must register and sign in before accessing the shared dish catalog.
 All signed-in users can view the shared dish catalog.
 The system has exactly three roles: Administrator, Manager, and Chef.
 New accounts receive the Chef role by default.
-The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations and user administration.
+The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations.
+The first version provides no user administration area for any role.
+Administrators manage catalog content but cannot view user lists or manage other Accounts.
 Administrators and Chefs can edit or delete any dish, regardless of its author.
 Administrators and Chefs can view, add, edit, and delete any recipe.
 Managers can only view dishes and recipes and can view, add, edit, and delete products.
 Chefs can only view products.
-Administrators cannot reset another user's password in the first version.
-Administrators change their own password through their Profile under the same rules as other users.
+Users of every role can edit their own Profile and change their own password under the same rules.
 
 ## Sessions and access
 
@@ -249,7 +262,6 @@ The first version provides no device or session list and no separate action to e
 Successful password change through the Profile preserves the current session and ends all other sessions of that Account.
 Changing a password does not extend the current session's original expiration time.
 Deleting an Account ends all its sessions.
-Restoring the Account does not reactivate those sessions; the user must sign in again.
 
 After the server confirms session revocation, it rejects every new protected request using that session.
 A role change preserves the Account's sessions.
@@ -340,36 +352,35 @@ The system trims surrounding login whitespace before validation during registrat
 The [customer requirements](../requirements.md#registration-and-sign-in) define login length, allowed characters, and case-insensitive comparison.
 A deleted Account reserves its login until permanent deletion.
 After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
-See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md) for the identity and restoration trade-offs.
+See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md) for retention and authorship rules.
 
 ## Account lifecycle
 
 An Account has two states: active and deleted.
-Only Administrators can delete an Account; the Profile provides no self-deletion action.
+Users can delete their own Account, subject to the last-active-Administrator rule.
+Users initiate deletion through the Profile, enter their current password, and explicitly confirm deletion.
+Administrators cannot delete another user's Account.
 User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
 Repeated deletion requests for an already deleted Account do not restart its retention period.
 
-Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
-For a deleted Account, only viewing and restoration are available; role changes require restoration first.
-Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
-Restoration requires no password reset.
-Deleting an Account after restoration starts a new 30-day retention period.
+The first version supports no Account restoration and provides no restoration endpoint.
+A deleted Account cannot sign in or receive a role change.
 
-The Account retention period is 720 hours, measured from soft deletion.
-After this period, the system may permanently delete an Account through background cleanup.
-Administrators cannot request early permanent deletion.
-If background cleanup is delayed, restoration remains available until the Account is actually removed from the database.
+The Account retention period is 14 days (336 hours), measured from soft deletion.
+Background cleanup may permanently delete an Account only after this retention period.
+Administrators have no action to request early permanent deletion.
+Delayed cleanup retains the deleted Account without enabling sign-in or restoration.
 Permanent deletion removes the Account, its Profile, and its sign-in data.
-This Account retention period is separate from the 14-day catalog retention period.
-
-If restoration succeeds first, the Account becomes active and the competing cleanup cannot delete it.
-If permanent deletion completes first, the system tells the Administrator that restoration is impossible.
+Account retention and catalog retention have separate rules, although both periods currently last 14 days.
 
 Deleting a user account preserves the dishes and recipes created by that user.
 The system rejects deletion or role changes that would leave no active Administrator account.
+This protection also applies to concurrent requests and operator-driven role changes.
+If two remaining Administrators concurrently delete their own Accounts, at most one deletion succeeds.
+When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.
+Rejecting deletion alone does not end the Account's sessions.
 
 After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
-After Account restoration, preserved dishes and recipes display the author's name from the restored Profile.
 After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
 
 ## Open decisions
@@ -380,7 +391,7 @@ The following decisions require further design work:
 - Numeric representation and technical storage limits.
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
-- Initial Administrator provisioning.
+- Initial Administrator provisioning failure handling, deferred by the owner to later implementation design.
 - Coordination mechanisms for concurrent catalog and Profile operations.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
 - Search patterns, input normalization, and live search for products and recipes.
