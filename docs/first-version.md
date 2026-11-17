@@ -42,12 +42,19 @@ The first version does not retain a history of all edits.
 A product requires a name and protein, fat, and carbohydrate values per 100 g of product.
 Each product describes food in a specific state; dry rice and cooked rice are different products.
 A dish has a name, category, base, yield, photo, and ingredient list.
+The dish catalog includes drinks, sauces, desserts, and preparations such as dough.
 A dish photo is optional.
 Category and base are two tag types in one shared tag catalog.
 A dish requires exactly one Category tag and exactly one Base tag.
 Category describes the kind of dish, such as soup.
-Base describes the main component of a dish, such as meat.
+Meal timing and dietary properties do not define its category.
+Base describes the component that gives a dish its culinary identity, such as meat.
+The base need not be the ingredient with the greatest weight; water does not become the base of chicken soup by weight.
+If no listed base fits or no single base characterizes a dish, users select «Другое».
 The first version provides predefined tags; users cannot add, edit, or delete them.
+Users select both tags when adding or editing a dish; the system displays explanations and requires both values.
+The system does not classify dishes automatically from their ingredients.
+The [dish tag catalog](dish-tags.md) defines category and base values, explanations, selection examples, and fallback rules.
 Yield is the mass of the finished dish in grams.
 A recipe has a name, preparation text, and a link to its dish.
 
@@ -229,7 +236,6 @@ The following decisions require further design work:
 
 - Microservice responsibilities and interactions.
 - Numeric representation and technical storage limits.
-- The predefined tag set.
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
 - Session behavior, access revocation, and initial Administrator provisioning.

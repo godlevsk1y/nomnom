@@ -21,7 +21,7 @@ Dry rice and cooked rice are different products.
 A product and its weight in grams in a specific dish.
 
 **Dish**:
-A culinary catalog entry describing prepared food with one ingredient list and yield shared by all its recipes.
+A culinary catalog entry describing food or drink, with one ingredient list and yield shared by all its recipes.
 Variants with different products or ingredient weights are separate dishes.
 
 **Author**:
@@ -43,9 +43,11 @@ A label of type Category or Base used to classify dishes.
 
 **Category**:
 A tag describing the kind of dish, such as soup.
+Meal timing and dietary properties do not define its category.
 
 **Base**:
-A tag describing the main component of a dish, such as meat.
+A tag identifying one component that gives a dish its culinary identity, or «Другое» when no single listed component does.
+That component need not have the greatest ingredient weight.
 
 **Yield**:
 The mass of a finished dish, measured in grams.
