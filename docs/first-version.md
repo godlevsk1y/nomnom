@@ -12,6 +12,56 @@ Multiple WPF clients can work with the shared catalog concurrently.
 The backend uses microservices to practise production development of a working distributed system.
 Each microservice owns its data; see [the architecture decision](adr/0001-wpf-client-and-microservice-backend.md).
 
+## Confirmed microservice responsibilities
+
+The backend has three microservices: Accounts, Catalog, and Photos.
+
+| Microservice | Owned data and responsibilities |
+| --- | --- |
+| Accounts | Accounts, Profiles, credentials, assigned roles, and sessions. |
+| Catalog | Products, dishes, ingredient lists, recipes, Category and Base tags, nutrition calculations and results, and dish-photo associations. |
+| Photos | Photo files and their technical metadata, including file storage, serving, and permanent removal. |
+
+Accounts confirms session validity and the current role.
+Each microservice enforces permission rules for its own operations.
+If current access cannot be checked, the server temporarily rejects the request under the existing session requirements.
+Catalog derives the author and last editor from the Account confirmed by access validation, rather than trusting form fields.
+Catalog references Accounts by their stable identity, independently of reusable logins.
+Catalog determines which photo belongs to a dish, which photo to show, and when to hide it.
+When Account deletion removes an author's association with a catalog record, Catalog preserves the record without assigning another author.
+Catalog owns clearing that association; Accounts owns the Account deletion state.
+See the [initial ownership decision](adr/0007-initial-microservice-ownership.md) and the [service responsibility discussion](https://github.com/godlevsk1y/nomnom/issues/14).
+
+## Cross-service interactions
+
+Each owning microservice is the source of truth for its data and rules.
+The following table defines required information and outcomes, without selecting APIs, message formats, or transport technologies.
+
+| Interaction | Required information and source | Timing and failure outcome |
+| --- | --- | --- |
+| Check access to an operation | Accounts confirms the Account identity, session validity, and current role; the executing microservice applies its permission rules. | Required before authorization. If current access cannot be checked, reject temporarily without ending the session. |
+| Display an author or last editor | Accounts supplies the referenced Account's current name or deleted state. Catalog owns the reference. | If access succeeds but author details are unavailable, show the available record with an explanation. A loading failure does not establish deletion. |
+| Store a new photo | Photos confirms storage and identifies the stored file. Catalog owns the association saved with the dish. | Attempt before saving the new association. Upload failure allows dish saving without the new photo; failed replacement preserves the previous photo. |
+| Serve a dish photo | Catalog determines the file's current dish association and whether deletion makes it unavailable. Accounts confirms current access. | Required for new reads, including saved photo links. If current access or deletion state cannot be checked, return a temporary error. |
+| Clear deleted Account references | Accounts supplies the stable identity of the permanently deleted Account. Catalog clears matching author and last-editor references. | Asynchronous. Delayed processing never permits displaying the deleted user's name or transferring authorship. |
+| Permanently remove a deleted dish's photo | Catalog preserves the file identity and original dish soft-deletion time independently of the dish record. Photos performs file removal. | Asynchronous, after the minimum 336-hour retention period. Retry after recovery without resetting the original retention period. |
+| Clean up an unassociated upload | Catalog confirms the association state; Photos owns file cleanup. | Deferred. Postpone if Catalog is unavailable; coordinate with dish saving to avoid removing a referenced file. |
+
+Nutrition recalculation remains internal to Catalog, which owns both its inputs and results.
+The existing calculation requirements govern delayed updates, failure recovery, and protection against older results replacing newer results.
+Access checks and current dish-photo visibility cannot depend solely on delayed notifications.
+
+### Required scenario checks
+
+| Scenario | Responsible owner and required outcome |
+| --- | --- |
+| Session revocation or role change | Accounts supplies current access state; Catalog and Photos enforce it for new requests. Previously authorized operations may complete. |
+| Conflicting catalog changes | Catalog enforces the existing sequential processing outcomes, relationship rules, product-name uniqueness, and atomic dish saving. |
+| Product changes and nutrition recalculation | Catalog updates affected results within 60 seconds during normal operation and recovers after calculation failures under the existing nutrition rules. |
+| Dish deletion while Photos is unavailable | Catalog hides the dish, ingredient list, recipes, and photo together. Permanent dish cleanup can finish before photo cleanup; the durable instruction survives independently. |
+
+Coordination, durable delivery, retry mechanisms, and physical storage remain implementation decisions.
+
 ## Catalog operations
 
 Products, dishes, and recipes each support adding, editing, soft deletion, and viewing.
@@ -28,13 +78,14 @@ Separate recipes may have identical names and preparation text, including recipe
 The system neither merges nor rejects dishes or recipes because their names or content match.
 The interface does not use record numbers to distinguish dishes or recipes with identical names.
 
-Each product, dish, and recipe has exactly one author: the user who created it.
+Each product, dish, and recipe has exactly one original author: the user who created it.
 Editing a record does not change its author.
 Authorship does not change role permissions.
+Permanent Account deletion may clear the author association without assigning another author.
 
 Each product, dish, and recipe records its last editor and last modification time.
 On creation, the last editor is the author.
-Each saved change updates the last editor and last modification time.
+Each saved user edit updates the last editor and last modification time.
 The first version does not retain a history of all edits.
 
 ## Fields
@@ -57,6 +108,23 @@ The system does not classify dishes automatically from their ingredients.
 The [dish tag catalog](dish-tags.md) defines category and base values, explanations, selection examples, and fallback rules.
 Yield is the mass of the finished dish in grams.
 A recipe has a name, preparation text, and a link to its dish.
+
+## Saving dish photos
+
+When a user selects a new photo, the client attempts to store the file before saving the dish with its photo association.
+Catalog accepts a new photo association only after file storage has been confirmed.
+If photo upload fails, the client still attempts to save the valid dish without the new photo.
+After confirmed dish creation without its selected photo, the client displays “Блюдо сохранено без фотографии” and explains the upload failure.
+Users can add the photo later by editing the dish.
+The client reports dish saving failures or unconfirmed outcomes under the existing save and session requirements.
+If a replacement photo upload fails, the client saves other valid dish changes while preserving the previous photo.
+After confirmed saving, the client displays “Блюдо сохранено, фотография не заменена” and explains the upload failure.
+Explicit photo removal is a separate user action.
+
+Photos owns cleanup of uploaded files that never receive a dish association, including files abandoned after form closure or rejected dish saving.
+Catalog confirms whether a file has a dish association; if Catalog is unavailable, Photos postpones cleanup.
+Cleanup must coordinate with concurrent dish saving so a successfully saved dish never references a file removed by this cleanup.
+The cleanup delay and coordination mechanisms remain implementation decisions.
 
 ## Names and preparation text
 
@@ -96,6 +164,8 @@ When no records match, the client preserves the search text and selected filters
 After a loading failure, the client explains the error and offers a retry.
 If related data is unavailable, the client displays the available part of the record and explains what is unavailable.
 Unavailable nutritional values do not appear as zeroes; the nutrition calculation rules below still apply.
+If access validation succeeds but author details cannot be loaded, the client displays “Сведения об авторе недоступны” with the available record data.
+The client displays “Удалённый пользователь” only for confirmed Account deletion or an author association already cleared after deletion.
 
 ## Selecting dishes and recipes
 
@@ -241,8 +311,14 @@ After its 336-hour retention period, a dish's ingredient list may be permanently
 Once that ingredient list is removed, its references no longer block product deletion; references from other ingredient lists still block it.
 After a partial failure, background cleanup automatically retries the remaining work when the affected service becomes available.
 Repeated cleanup treats already removed data as successfully cleaned up, preserves original retention periods, and never restores deleted data.
-The dish record is permanently deleted only after its ingredient list, all its recipes, and its photo have been permanently removed.
-Until then, the system retains the hidden dish record so that cleanup of its remaining dependencies can finish.
+The dish record is permanently deleted only after its ingredient list and all its recipes have been permanently removed.
+Permanent dish deletion does not wait for permanent photo deletion.
+If Photos is unavailable, the photo file may remain after the dish record has been permanently deleted.
+Photo cleanup must resume after recovery even when the dish record no longer exists.
+Catalog preserves the photo cleanup instruction independently of the dish record, including across restarts and Photos outages.
+Photos removes the file after recovery, subject to the original retention period.
+The photo remains unavailable to new requests throughout this delay.
+See the [independent photo cleanup decision](adr/0008-independent-photo-cleanup.md) for this change in cleanup ordering.
 
 The [catalog deletion discussion](https://github.com/godlevsk1y/nomnom/issues/13) is the work item for these requirements.
 
@@ -407,21 +483,23 @@ Delayed cleanup retains the deleted Account without enabling sign-in or restorat
 Permanent deletion removes the Account, its Profile, and its sign-in data.
 Account retention and catalog retention have separate rules, although both periods currently last 14 days.
 
-Deleting a user account preserves the dishes and recipes created by that user.
+Deleting a user account preserves the products, dishes, and recipes created or last edited by that user.
 The system rejects deletion or role changes that would leave no active Administrator account.
 This protection also applies to concurrent requests and operator-driven role changes.
 If two remaining Administrators concurrently delete their own Accounts, at most one deletion succeeds.
 When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.
 Rejecting deletion alone does not end the Account's sessions.
 
-After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
-After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
+After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's or last editor's name or login.
+After permanent deletion, preserved catalog records contain no personal data identifying the deleted author or last editor.
+Catalog clears author and last-editor associations asynchronously after permanent Account deletion.
+While this processing is delayed, the interface still displays “Удалённый пользователь”.
+Clearing either association preserves the record and its last modification time, without assigning another author or last editor.
 
 ## Open decisions
 
 The following decisions require further design work:
 
-- Microservice responsibilities and interactions.
 - Numeric representation and technical storage limits.
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
