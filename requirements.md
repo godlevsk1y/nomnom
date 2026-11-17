@@ -1,8 +1,7 @@
 # Culinary Information System Requirements
 
 This document contains the customer requirements.
-Requirements from the documents listed under Additional Source Documents take precedence over conflicting [first-version requirements](docs/first-version.md).
-The first-version requirements refine the remaining initial requirements.
+The [first-version requirements](docs/first-version.md) refine the remaining initial requirements.
 
 ## System Purpose
 

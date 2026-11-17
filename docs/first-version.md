@@ -2,7 +2,6 @@
 
 This document records the first-version requirements confirmed by the owner.
 It refines the [initial customer requirements](../requirements.md).
-Requirements from the documents listed under Additional Source Documents in requirements.md take precedence over conflicting decisions here.
 The remaining decisions are listed at the end.
 
 ## Purpose and application
