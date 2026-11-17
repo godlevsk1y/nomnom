@@ -1,5 +1,8 @@
 # Culinary Information System Requirements
 
+This document contains the initial customer requirements.
+The [first-version requirements](docs/first-version.md) record later decisions and take precedence where the documents differ.
+
 ## System Purpose
 
 NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. Users find dishes, view ingredients, add dishes, and manage recipes.
