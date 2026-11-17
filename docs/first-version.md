@@ -204,13 +204,47 @@ If saving fails, the system applies none of those changes.
 
 ## Catalog deletion
 
+### Visibility and failures
+
 Soft deletion retains a record but hides it from ordinary lists and search.
+Soft-deleted products and recipes also become unavailable to new direct-access requests, including requests through saved links.
 Soft deletion hides a dish and its ingredient list together.
 The system rejects product deletion while any dish's ingredient list references the product, including soft-deleted dishes.
 Soft deletion of a dish also soft-deletes its recipes.
+After the server confirms successful dish deletion, new requests cannot retrieve the dish, its ingredient list, or any of its recipes.
+This guarantee applies to lists, search, and direct access through saved links.
+A dish's photo also becomes unavailable to new requests, including requests through saved photo links, after successful dish deletion.
+Previously loaded screens may retain their displayed data until their next server request.
+This allowance includes a previously loaded photo.
+Failures during dish deletion must not expose a partially deleted set of the dish, its ingredient list, recipes, and photo.
+The system either preserves their prior availability or hides the entire set.
+If a service cannot check the current deletion state, it returns a temporary error instead of data based on stale state.
+If the deletion outcome is unknown, the client reports "Deletion could not be confirmed" rather than success or confirmed failure.
+Repeated internal processing of soft deletion safely skips records already deleted and preserves their original deletion times.
+It still completes unfinished deletion work for related records.
+A separate repeated user deletion request still returns "Record not found", as specified under concurrent changes.
+See the [coordinated deletion visibility decision](adr/0006-coordinated-catalog-deletion-visibility.md) for this consistency trade-off.
 The first version does not support restoring soft-deleted catalog records.
+
+### Retention
+
 The retention period for each soft-deleted catalog record is 14 days, starting at its soft deletion.
-A background process deletes soft-deleted records permanently after the retention period.
+This period is a minimum of 336 hours from successful soft deletion.
+A background process deletes soft-deleted records permanently after the retention period; the first version sets no maximum cleanup delay.
+Deleting a dish preserves the original deletion time and retention period of any recipe already soft-deleted.
+Such a recipe may be permanently deleted before its dish once the recipe's own retention period ends.
+A deleted dish's photo has the same minimum 336-hour retention period, starting from the dish's successful soft deletion.
+
+### Permanent cleanup
+
+After its 336-hour retention period, a dish's ingredient list may be permanently deleted even if recipe or photo cleanup is delayed.
+Once that ingredient list is removed, its references no longer block product deletion; references from other ingredient lists still block it.
+After a partial failure, background cleanup automatically retries the remaining work when the affected service becomes available.
+Repeated cleanup treats already removed data as successfully cleaned up, preserves original retention periods, and never restores deleted data.
+The dish record is permanently deleted only after its ingredient list, all its recipes, and its photo have been permanently removed.
+Until then, the system retains the hidden dish record so that cleanup of its remaining dependencies can finish.
+
+The [catalog deletion discussion](https://github.com/godlevsk1y/nomnom/issues/13) is the work item for these requirements.
 
 ## Forms and unsaved changes
 
@@ -393,7 +427,7 @@ The following decisions require further design work:
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
 - Initial Administrator provisioning failure handling, deferred by the owner to later implementation design.
 - Coordination mechanisms for concurrent catalog and Profile operations.
-- Coordination of deletion across microservices and dependency handling during physical cleanup.
+- Microservice coordination mechanisms for catalog deletion and permanent cleanup.
 - Search patterns, input normalization, and live search for products and recipes.
 - Recipe-list scope and whether list browsing replaces the original previous/next and post-deletion navigation rules.
 - List refresh and position after catalog changes.

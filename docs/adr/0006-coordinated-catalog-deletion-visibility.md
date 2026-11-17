@@ -1,0 +1,6 @@
+# Coordinated catalog deletion visibility
+
+Dish deletion hides the dish, ingredient list, recipes, and photo as one set, including when a participating service fails.
+The owner chose consistent visibility over allowing each service to expose its own stage of deletion.
+If a service cannot check the current deletion state, it returns a temporary error instead of relying on stale state.
+This guarantee requires coordination across services; service boundaries and coordination mechanisms remain undecided.
