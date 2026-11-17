@@ -44,11 +44,12 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 
 ## Registration and Sign-in
 
+- Registration and sign-in are required before users can access the catalog.
 - Users can open registration from the sign-in screen.
 - Registration requires a first name, last name, login, password, and password confirmation. All five fields are mandatory.
 - Each login must be unique. The system rejects a login already used by another account and explains the problem.
 - The system creates an account only after all registration checks pass.
-- The system assigns the Cook (Повар) role to new accounts by default.
+- The system assigns the Chef (Шеф-повар) role to new accounts by default.
 - Users sign in with their login and password. Both fields are mandatory.
 - If credentials are missing or incorrect, the system rejects sign-in and displays an explanation.
 - After successful sign-in, the system opens the main screen and identifies the current user by name.
@@ -76,19 +77,21 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 
 ## Role Permissions
 
-The source documents define the following role permissions.
+The source documents and owner-confirmed clarifications define the following role permissions.
 Unavailable actions must not be accessible through the interface.
 
 | Role | Dishes | Products | Recipes | User administration |
 | --- | --- | --- | --- | --- |
 | Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Allowed |
-| Manager (Менеджер) | View only | View, add, edit, delete | Not specified | Not allowed |
-| Chef (Шеф-повар) | View, add, edit, delete | View only | Not specified | Not allowed |
+| Manager (Менеджер) | View only | View, add, edit, delete | View only | Not allowed |
+| Chef (Шеф-повар) | View, add, edit, delete | View only | View, add, edit, delete | Not allowed |
 
 These customer permissions take precedence over the first-version author-only restriction on dish editing and deletion.
 Administrators and Chefs can edit or delete any dish, regardless of its author.
-The source names the default role Cook (Повар), but describes dish permissions for Chef (Шеф-повар).
-Whether these names identify the same role remains unspecified.
+Administrators and Chefs can edit or delete any recipe, regardless of its author.
+The owner confirmed exactly three roles: Administrator (Администратор), Manager (Менеджер), and Chef (Шеф-повар).
+Cook (Повар) is not a separate role or an alternative name.
+This clarification supersedes the source documents' reference to the Cook role.
 
 ## User Administration
 
@@ -97,6 +100,9 @@ Whether these names identify the same role remains unspecified.
 - Administrators cannot edit another user's personal details. They can change the selected user's role and reset that user's password.
 - Administrators can add a user through the registration process, with the same required fields and validation rules.
 - Administrators can delete the selected user. After adding or deleting a user, the system refreshes the user list.
+- User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
+- Deleting a user account preserves the dishes and recipes created by that user.
+- The system rejects deletion or role changes that would leave no active Administrator account.
 - To reset a password, administrators enter a new password and its confirmation. The system identifies the selected user by name.
 - Before replacing the password, the system requests confirmation and names the affected user.
 - After confirmation and successful password validation, the system replaces the selected user's password. If administrators cancel, the password remains unchanged.
