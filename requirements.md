@@ -66,7 +66,7 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 
 - A password must contain at least six characters, including one uppercase letter, one digit, and one of these symbols: `! @ # $ % ^`.
 - Password confirmation must match the password.
-- The system applies these rules during registration, profile password changes, and administrator password resets.
+- The system applies these rules during registration and profile password changes.
 - The system must not store passwords in plain text.
 
 ## User Profile
@@ -85,7 +85,8 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 ## Role Permissions
 
 The source documents and owner-confirmed clarifications define the following role permissions.
-Unavailable actions must not be accessible through the interface.
+The interface hides actions forbidden by the role currently known to the client.
+The server enforces current permissions independently of the interface; the [session requirements](docs/first-version.md#sessions-and-access) define stale-client behavior.
 
 | Role | Dishes | Products | Recipes | User administration |
 | --- | --- | --- | --- | --- |
@@ -104,14 +105,15 @@ This clarification supersedes the source documents' reference to the Cook role.
 
 - Only administrators can access user administration. The system hides this area from other users.
 - Administrators can view the user list and select a user to view that user's personal details and role.
-- Administrators cannot edit another user's personal details. They can change the selected user's role and reset that user's password.
+- Administrators cannot edit another user's personal details. They can change the selected user's role.
+- In the first version, Administrators cannot reset another user's password. Administrators change their own password through their Profile under the same rules as other users.
 - Administrators can add a user through the registration process, with the same required fields and validation rules.
 - Administrators can delete the selected user. After adding or deleting a user, the system refreshes the user list.
 - Only Administrators can delete an Account; the Profile provides no self-deletion action.
 - User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
 - An Account has two states: active and deleted.
 - Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
-- For a deleted Account, only viewing and restoration are available; role changes and password resets require restoration first.
+- For a deleted Account, only viewing and restoration are available; role changes require restoration first.
 - Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
 - Restoration requires no password reset and returns the author's displayed name to preserved dishes and recipes.
 - Repeated deletion requests for an already deleted Account do not restart its retention period.
@@ -127,6 +129,3 @@ This clarification supersedes the source documents' reference to the Cook role.
 - After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
 - After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
 - The system rejects deletion or role changes that would leave no active Administrator account.
-- To reset a password, administrators enter a new password and its confirmation. The system identifies the selected user by name.
-- Before replacing the password, the system requests confirmation and names the affected user.
-- After confirmation and successful password validation, the system replaces the selected user's password. If administrators cancel, the password remains unchanged.
