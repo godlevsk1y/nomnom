@@ -191,6 +191,53 @@ Administrators and Chefs can view, add, edit, and delete any recipe.
 Managers can only view dishes and recipes and can view, add, edit, and delete products.
 Chefs can only view products.
 
+## Concurrent changes
+
+The first version does not reject a change merely because another client changed the record after the form opened.
+Requests that reach the server sequentially are processed regardless of when their forms opened.
+A record change after display does not require renewed deletion confirmation.
+Existing validation, permissions, and relationship rules still apply to each request.
+
+Concurrent conflicting requests must produce a result equivalent to processing them in some sequential order.
+Concurrency alone does not require rejection; both requests may succeed when that order permits both operations.
+The first version does not choose pessimistic or optimistic locking; coordination mechanisms remain implementation decisions.
+
+Each save replaces all editable data submitted by its form, without merging changes from different clients.
+A later save may therefore overwrite an earlier change with values from an older form.
+Dish details and the entire ingredient list remain subject to the all-or-nothing saving rule.
+
+When a Profile save includes personal data and a password change, the system saves both together or neither.
+The system checks the current password against the password in effect when it processes the change.
+If that check fails, the system rejects the entire Profile save and explains the failure.
+
+Saving changes to a deleted record fails and does not restore or recreate that record.
+The system rejects adding an ingredient whose product has already been deleted.
+The system rejects adding a recipe whose dish has already been deleted.
+These checks apply when processing the request, regardless of what the open form displays.
+
+A deletion request for an already deleted record returns "Record not found".
+The request does not change the original deletion time or retention period.
+If the server rejects a request, the client explains the reason and preserves entered data until the form closes.
+The client does not automatically resubmit the rejected request.
+Users can correct or copy the preserved data.
+
+### Related-record outcomes
+
+The following outcomes follow from sequential processing and the existing relationship rules.
+Each scenario assumes valid input and sufficient permissions, with no other requests involved.
+For product-deletion scenarios, the product initially has no references, and the dish save would add one.
+Processing order determines the result; simultaneous arrival does not guarantee a particular order.
+
+| Competing operations | First operation in sequence | Required outcome |
+| --- | --- | --- |
+| Save a dish using a product; delete that product | Dish save | The dish save succeeds; product deletion fails because the ingredient list references it. |
+| Save a dish using a product; delete that product | Product deletion | Product deletion succeeds; the dish save fails because the product is deleted. |
+| Add a recipe; delete its dish | Recipe creation | Both operations succeed; dish deletion also soft-deletes the new recipe. |
+| Add a recipe; delete its dish | Dish deletion | Dish deletion succeeds; recipe creation fails because the dish is deleted. |
+| Edit a recipe; delete its dish | Recipe save | Both operations succeed; dish deletion also soft-deletes the edited recipe. |
+| Edit a recipe; delete its dish | Dish deletion | Dish deletion succeeds; the recipe save fails because the recipe is deleted. |
+| Create or rename products to the same available name | One product save | That save succeeds; the competing save fails because product names must remain unique. |
+
 ## Account identity
 
 An Account's login cannot change after registration.
@@ -239,6 +286,6 @@ The following decisions require further design work:
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
 - Session behavior, access revocation, and initial Administrator provisioning.
-- Behavior when multiple clients edit or delete related records concurrently.
+- Coordination mechanisms for concurrent catalog and Profile operations.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
 - Detailed search, filter, confirmation, and navigation behavior from the initial customer requirements.
