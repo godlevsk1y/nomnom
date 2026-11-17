@@ -16,6 +16,27 @@ Each microservice owns its data; see [the architecture decision](adr/0001-wpf-cl
 
 Products, dishes, and recipes each support adding, editing, soft deletion, and viewing.
 
+## Catalog identity and authorship
+
+Renaming or editing a product, dish, or recipe preserves its identity and existing references.
+Changing a product's nutrient values changes the same product referenced by existing ingredient lists.
+Matching names or content do not make separate records the same record.
+
+Product names must be unique among products that are not soft-deleted.
+Separate dishes may have identical names and content, including their ingredient lists, yields, and tags.
+Separate recipes may have identical names and preparation text, including recipes belonging to the same dish.
+The system neither merges nor rejects dishes or recipes because their names or content match.
+The interface does not use record numbers to distinguish dishes or recipes with identical names.
+
+Each product, dish, and recipe has exactly one author: the user who created it.
+Editing a record does not change its author.
+Authorship does not change role permissions.
+
+Each product, dish, and recipe records its last editor and last modification time.
+On creation, the last editor is the author.
+Each saved change updates the last editor and last modification time.
+The first version does not retain a history of all edits.
+
 ## Fields
 
 A product requires a name and protein, fat, and carbohydrate values per 100 g of product.
@@ -29,6 +50,28 @@ Base describes the main component of a dish, such as meat.
 The first version provides predefined tags; users cannot add, edit, or delete them.
 Yield is the mass of the finished dish in grams.
 A recipe has a name, preparation text, and a link to its dish.
+
+## Names and preparation text
+
+Product, dish, and recipe names are required and contain between 1 and 200 characters after trimming leading and trailing whitespace.
+Names occupy one line and may contain letters from any language, digits, and punctuation.
+Recipe preparation text is required and contains between 1 and 20,000 characters after trimming leading and trailing whitespace.
+Preparation instructions use plain text with line breaks and do not support text formatting.
+The system rejects names or preparation text containing only whitespace.
+
+Product names are compared without regard to case, leading or trailing whitespace, or repeated spaces.
+Before saving a product name, the system trims leading and trailing whitespace and replaces repeated spaces with one space.
+The system preserves the entered letter case.
+The letters `е` and `ё`, different punctuation marks, and Latin and Cyrillic letters remain distinct when comparing product names.
+The uniqueness check applies when creating or renaming a product.
+Users may reuse a soft-deleted product's name; existing ingredient lists continue to reference the original product.
+
+## Selecting dishes and recipes
+
+When selecting a dish, users see its name, category, base, yield, and author.
+When selecting a recipe, users see its name, linked dish, and author.
+Users can inspect a dish's ingredient list or a recipe's preparation text before selecting it.
+If all displayed information matches, separate records may look identical but remain independent.
 
 ## Numeric input
 
@@ -54,6 +97,7 @@ Each ingredient identifies a product and its weight in that dish.
 A dish can have no recipes, one recipe, or several recipes.
 Users can add a recipe to a dish that already has recipes.
 Each recipe belongs to one dish.
+An existing recipe cannot be moved to another dish.
 All recipes of a dish share its ingredient list and yield.
 Variants with different products or ingredient weights are separate dishes; recipes describe alternative preparation instructions for the same composition.
 Editing an existing dish's ingredient list preserves the dish and its linked recipes; recipe texts remain unchanged.

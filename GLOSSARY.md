@@ -24,8 +24,9 @@ A product and its weight in grams in a specific dish.
 A culinary catalog entry describing prepared food with one ingredient list and yield shared by all its recipes.
 Variants with different products or ingredient weights are separate dishes.
 
-**Dish author**:
-The user who created a dish.
+**Author**:
+The user who created a product, dish, or recipe.
+Each record has one author, whose authorship remains unchanged after edits.
 
 **Administrator**:
 A user role with permission to manage users and all catalog content.
