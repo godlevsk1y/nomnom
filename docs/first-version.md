@@ -190,6 +190,54 @@ Administrators and Chefs can edit or delete any dish, regardless of its author.
 Administrators and Chefs can view, add, edit, and delete any recipe.
 Managers can only view dishes and recipes and can view, add, edit, and delete products.
 Chefs can only view products.
+Administrators cannot reset another user's password in the first version.
+Administrators change their own password through their Profile under the same rules as other users.
+
+## Sessions and access
+
+Successful sign-in creates a separate session for the Account.
+An Account may have multiple concurrent sessions, including sessions on different devices.
+A new sign-in does not end existing sessions.
+
+A session expires 30 days (720 hours) after sign-in.
+Activity and restarting WPF do not extend this period; there is no separate inactivity timeout.
+WPF preserves the sign-in across application restarts and checks the session with the server before opening the catalog.
+After expiration, the user must sign in again with their login and password.
+
+Ordinary sign-out ends only the current session.
+The first version provides no device or session list and no separate action to end all sessions.
+Successful password change through the Profile preserves the current session and ends all other sessions of that Account.
+Changing a password does not extend the current session's original expiration time.
+Deleting an Account ends all its sessions.
+Restoring the Account does not reactivate those sessions; the user must sign in again.
+
+After the server confirms session revocation, it rejects every new protected request using that session.
+A role change preserves the Account's sessions.
+After the server confirms a role change, it checks new requests against the new permissions.
+The server may complete an operation authorized before session revocation or a role change.
+These rules apply across all backend services, regardless of permissions still displayed by a WPF client.
+See the [immediate access revocation decision](adr/0004-immediate-access-revocation.md) for the availability trade-off.
+
+The client discovers access changes through server requests; the first version does not poll for them in the background.
+An open screen may display previously loaded data until the next server request.
+When the server reports that a session has ended, the client closes the catalog and displays the sign-in screen with an explanation.
+If a session remains valid but the current role forbids an operation, the client explains the denial and updates the available actions.
+Permission denial alone does not sign the user out.
+
+A network failure alone does not end a session or require another sign-in.
+The application displays the connection error and allows the user to retry the request.
+If the server cannot check current access, it temporarily rejects the request without ending the session.
+The client reports a temporary error; the server does not authorize the operation using previous permissions.
+
+If the server is unreachable during sign-out, the client allows local sign-out and reports that server-side termination was not confirmed.
+Local sign-out clears saved sign-in data and closes the catalog.
+Without confirmed revocation, the server-side session may remain valid until expiration or another revocation event.
+
+If the response to a write request is lost, the client reports that saving could not be confirmed.
+It does not automatically repeat the write, because the server may already have saved the data.
+
+These requirements leave token formats, protocols, libraries, and the implementation mechanism to later design work.
+The [session design discussion](https://github.com/godlevsk1y/nomnom/issues/6) is the work item for these requirements.
 
 ## Concurrent changes
 
@@ -255,7 +303,7 @@ User account deletion is soft: the system retains the account data, prevents sig
 Repeated deletion requests for an already deleted Account do not restart its retention period.
 
 Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
-For a deleted Account, only viewing and restoration are available; role changes and password resets require restoration first.
+For a deleted Account, only viewing and restoration are available; role changes require restoration first.
 Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
 Restoration requires no password reset.
 Deleting an Account after restoration starts a new 30-day retention period.
@@ -285,7 +333,8 @@ The following decisions require further design work:
 - Numeric representation and technical storage limits.
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
-- Session behavior, access revocation, and initial Administrator provisioning.
+- Unsaved changes and clearing loaded data after forced sign-out, forms after permission loss, confirmation of voluntary sign-out, late responses from previous sessions, and preserving form input during network failures.
+- Initial Administrator provisioning.
 - Coordination mechanisms for concurrent catalog and Profile operations.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
 - Detailed search, filter, confirmation, and navigation behavior from the initial customer requirements.
