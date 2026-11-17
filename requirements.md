@@ -81,6 +81,7 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - The new password and its confirmation must pass the password rules before the system replaces the password.
 - Users can save other profile changes without changing their password.
 - After saving, the system updates the current user's profile. When users close the profile, the main screen displays their updated name.
+- Users can delete their own Account through the Profile after entering their current password and explicitly confirming deletion.
 
 ## Role Permissions
 
@@ -90,7 +91,7 @@ The server enforces current permissions independently of the interface; the [ses
 
 | Role | Dishes | Products | Recipes | User administration |
 | --- | --- | --- | --- | --- |
-| Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Allowed |
+| Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Not allowed |
 | Manager (Менеджер) | View only | View, add, edit, delete | View only | Not allowed |
 | Chef (Шеф-повар) | View, add, edit, delete | View only | View, add, edit, delete | Not allowed |
 
@@ -101,31 +102,32 @@ The owner confirmed exactly three roles: Administrator (Администрато
 Cook (Повар) is not a separate role or an alternative name.
 This clarification supersedes the source documents' reference to the Cook role.
 
-## User Administration
+## Account access and lifecycle
 
-- Only administrators can access user administration. The system hides this area from other users.
-- Administrators can view the user list and select a user to view that user's personal details and role.
-- Administrators cannot edit another user's personal details. They can change the selected user's role.
-- In the first version, Administrators cannot reset another user's password. Administrators change their own password through their Profile under the same rules as other users.
-- Administrators can add a user through the registration process, with the same required fields and validation rules.
-- Administrators can delete the selected user. After adding or deleting a user, the system refreshes the user list.
-- Only Administrators can delete an Account; the Profile provides no self-deletion action.
+- The first version provides no user administration area for any role.
+- Administrators manage catalog content but cannot view user lists or manage other Accounts.
+- Users of every role can edit their own Profile and change their own password under the same rules.
+- An operator appoints and changes roles outside the user application.
+- During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
+- The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
+- The system applies registration validation rules to those names, login, and password.
+- Ordinary registration continues to assign the Chef role.
+- Users can delete their own Account, subject to the last-active-Administrator rule.
+- Administrators cannot delete another user's Account.
 - User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
 - An Account has two states: active and deleted.
-- Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
-- For a deleted Account, only viewing and restoration are available; role changes require restoration first.
-- Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
-- Restoration requires no password reset and returns the author's displayed name to preserved dishes and recipes.
+- The first version supports no Account restoration and provides no restoration endpoint.
+- A deleted Account cannot sign in or receive a role change.
 - Repeated deletion requests for an already deleted Account do not restart its retention period.
-- Deleting an Account after restoration starts a new 30-day retention period.
-- The Account retention period is 720 hours, measured from soft deletion.
-- After 30 days from soft deletion, the system may permanently delete an Account through background cleanup.
-- Administrators cannot request early permanent deletion.
-- If background cleanup is delayed, restoration remains available until the Account is actually removed from the database.
-- If restoration succeeds first, the Account becomes active and the competing cleanup cannot delete it.
-- If permanent deletion completes first, the system tells the Administrator that restoration is impossible.
+- The Account retention period is 14 days (336 hours), measured from soft deletion.
+- Background cleanup may permanently delete an Account only after this retention period.
+- Administrators have no action to request early permanent deletion.
+- Delayed cleanup retains the deleted Account without enabling sign-in or restoration.
 - Permanent deletion removes the Account, its Profile, and its sign-in data.
 - Deleting a user account preserves the dishes and recipes created by that user.
 - After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
 - After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
 - The system rejects deletion or role changes that would leave no active Administrator account.
+- This protection also applies to concurrent requests and operator-driven role changes.
+- When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.
+- Rejecting deletion alone does not end the Account's sessions.
