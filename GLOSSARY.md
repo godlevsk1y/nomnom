@@ -49,5 +49,11 @@ A tag describing the main component of a dish, such as meat.
 **Yield**:
 The mass of a finished dish, measured in grams.
 
+**Nutritional value**:
+The protein, fat, carbohydrate, and calorie content of a product or dish, stated for a specified mass.
+
+**Calorie content**:
+The energy value of a product or dish, expressed in kilocalories.
+
 **Recipe**:
 A named set of preparation instructions for one dish, using that dish's ingredient list and yield.

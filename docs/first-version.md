@@ -33,6 +33,7 @@ A recipe has a name, preparation text, and a link to its dish.
 ## Numeric input
 
 Ingredient weights and dish yields use grams, allow at most two decimal places, and must be greater than zero.
+The first version sets no domain upper limit on ingredient weights or dish yields.
 Product protein, fat, and carbohydrate values use grams per 100 g and allow at most two decimal places.
 Each nutrient value must be between 0 and 100, inclusive.
 The sum of protein, fat, and carbohydrate values must not exceed 100 g per 100 g of product.
@@ -44,6 +45,46 @@ The system also calculates calorie content from protein, fat, and carbohydrate v
 Calorie content in kilocalories equals four times protein grams, plus nine times fat grams, plus four times carbohydrate grams.
 The first version assumes that preparation may change dish weight but preserves the total protein, fat, and carbohydrate content of its ingredients.
 The calculation does not model nutrient losses or separate energy contributions from alcohol, fibre, or other components outside these three nutrient fields.
+
+For each nutrient, an ingredient contributes its product's value per 100 g multiplied by the ingredient weight and divided by 100.
+The dish total is the sum of its ingredient contributions.
+The value per 100 g of finished dish is the dish total multiplied by 100 and divided by the dish yield.
+The same conversion applies to calorie content.
+Calculated nutrients may exceed 100 g per 100 g of finished dish; the system accepts these results without capping them.
+
+### Precision and display
+
+The system preserves intermediate calculation precision and rounds only final values for display.
+Calorie content and values per 100 g use unrounded nutrient values.
+The system displays protein, fat, carbohydrates, and calorie content for both the whole dish and 100 g of finished dish.
+Nutrients use grams; calorie content uses kilocalories.
+All four displayed values use exactly two decimal places, including trailing zeroes.
+The system rounds to the nearest hundredth; exact halfway values round upward, so 1.234 becomes 1.23 and 1.235 becomes 1.24.
+
+### Calculation examples
+
+Product nutrient values are grams per 100 g; ingredient weights and yields are grams.
+All products in these examples have zero fat and carbohydrates.
+The two products in the second example are distinct catalog entries.
+Displayed zeroes do not replace positive values in subsequent calculations.
+
+| Product protein | Ingredient weight | Yield | Whole-dish protein, g | Whole-dish calories, kcal | Protein per 100 g, g | Calories per 100 g, kcal |
+| --- | --- | --- | --- | --- | --- | --- |
+| 49.00 | 0.01 | 3.00 | 0.00 | 0.02 | 0.16 | 0.65 |
+| 49.00 for each of two products | 0.01 each | 1.00 | 0.01 | 0.04 | 0.98 | 3.92 |
+| 1.25 | 0.10 | 1.00 | 0.00 | 0.01 | 0.13 | 0.50 |
+| 0.01 | 0.01 | 0.01 | 0.00 | 0.00 | 0.01 | 0.04 |
+| 100.00 | 100.00 | 50.00 | 100.00 | 400.00 | 200.00 | 800.00 |
+
+### Calculation errors
+
+If valid dish data can be saved but nutritional value cannot be calculated, the system still saves the dish.
+Dish details and the entire ingredient list remain subject to the all-or-nothing saving rule.
+The system displays "Nutritional value unavailable" with an explanation instead of numeric nutritional values.
+Numeric representation and storage limits remain implementation decisions; they do not establish a domain maximum for ingredient weights or dish yields.
+
+### Product changes
+
 Changes to a product's nutrient values update the nutrient and calorie values of existing dishes that use that product.
 This update may be delayed; the application may display previous values until recalculation completes, without a pending-update indicator.
 
@@ -131,7 +172,7 @@ After permanent deletion, preserved dishes and recipes contain no personal data 
 The following decisions require further design work:
 
 - Microservice responsibilities and interactions.
-- Calculation precision, rounding rules, and whether to display nutrition per 100 g of the finished dish.
+- Numeric representation and technical storage limits.
 - The predefined tag set.
 - Maximum acceptable delay and failure handling for dish nutrition updates after product changes.
 - Session behavior, access revocation, and initial Administrator provisioning.
