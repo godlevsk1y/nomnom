@@ -73,12 +73,45 @@ The letters `е` and `ё`, different punctuation marks, and Latin and Cyrillic l
 The uniqueness check applies when creating or renaming a product.
 Users may reuse a soft-deleted product's name; existing ingredient lists continue to reference the original product.
 
+## Search, filters, and list order
+
+Dish, product, and recipe lists support search by the record's name.
+Dish search applies as users type, together with the category filter.
+A dish must match the search text and belong to any selected category.
+Selecting no categories includes all categories.
+The first version provides no Base filter.
+The owner selected the database `ILIKE` operator for name matching.
+Search patterns, wildcard handling, whitespace handling, and linguistic normalization remain undecided.
+Live search for products and recipes also remains undecided.
+The [catalog behavior discussion](https://github.com/godlevsk1y/nomnom/issues/15) tracks these remaining decisions.
+
+Dish, product, and recipe lists sort by name without regard to case.
+Records with the same name retain creation order, with earlier records first.
+Editing a record does not change its creation order.
+
+## Empty results and unavailable data
+
+The interface distinguishes an empty catalog, no matching search results, and a loading failure.
+When no records match, the client preserves the search text and selected filters.
+After a loading failure, the client explains the error and offers a retry.
+If related data is unavailable, the client displays the available part of the record and explains what is unavailable.
+Unavailable nutritional values do not appear as zeroes; the nutrition calculation rules below still apply.
+
 ## Selecting dishes and recipes
 
 When selecting a dish, users see its name, category, base, yield, and author.
 When selecting a recipe, users see its name, linked dish, and author.
 Users can inspect a dish's ingredient list or a recipe's preparation text before selecting it.
 If all displayed information matches, separate records may look identical but remain independent.
+
+## Recipe browsing
+
+Users open a recipe from a list and return to that list with Back.
+Whether the list contains all recipes or only those of a selected dish remains undecided.
+
+The initial requirements specify previous/next navigation and opening the next recipe after deletion, or the first after deleting the last.
+Whether list browsing replaces those original rules remains undecided.
+Returning to the list after deletion has not been confirmed.
 
 ## Numeric input
 
@@ -179,6 +212,13 @@ The first version does not support restoring soft-deleted catalog records.
 The retention period for each soft-deleted catalog record is 14 days, starting at its soft deletion.
 A background process deletes soft-deleted records permanently after the retention period.
 
+## Forms and unsaved changes
+
+Closing a form discards its unsaved changes without confirmation, including when the user signs out voluntarily.
+Voluntary sign-out requires no additional confirmation.
+The existing confirmations for dish, product, and recipe deletion and recipe editing remain required.
+The first version adds no confirmations for creating records or saving other catalog edits.
+
 ## User permissions
 
 Users must register and sign in before accessing the shared dish catalog.
@@ -221,11 +261,15 @@ See the [immediate access revocation decision](adr/0004-immediate-access-revocat
 The client discovers access changes through server requests; the first version does not poll for them in the background.
 An open screen may display previously loaded data until the next server request.
 When the server reports that a session has ended, the client closes the catalog and displays the sign-in screen with an explanation.
+It closes open forms and clears loaded data and unsaved input.
+Signing in again does not restore those forms or their data.
 If a session remains valid but the current role forbids an operation, the client explains the denial and updates the available actions.
 Permission denial alone does not sign the user out.
+If the role no longer permits saving an open form, the client disables saving and preserves its input for copying until closure.
 
 A network failure alone does not end a session or require another sign-in.
 The application displays the connection error and allows the user to retry the request.
+It preserves entered data in open forms during the network failure.
 If the server cannot check current access, it temporarily rejects the request without ending the session.
 The client reports a temporary error; the server does not authorize the operation using previous permissions.
 
@@ -235,6 +279,9 @@ Without confirmed revocation, the server-side session may remain valid until exp
 
 If the response to a write request is lost, the client reports that saving could not be confirmed.
 It does not automatically repeat the write, because the server may already have saved the data.
+
+The client ignores responses from a previous session after sign-out or a change of Account.
+Those responses cannot open screens, change the current Account's displayed data, or show a successful-save message.
 
 These requirements leave token formats, protocols, libraries, and the implementation mechanism to later design work.
 The [session design discussion](https://github.com/godlevsk1y/nomnom/issues/6) is the work item for these requirements.
@@ -333,8 +380,11 @@ The following decisions require further design work:
 - Numeric representation and technical storage limits.
 - Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
 - Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
-- Unsaved changes and clearing loaded data after forced sign-out, forms after permission loss, confirmation of voluntary sign-out, late responses from previous sessions, and preserving form input during network failures.
 - Initial Administrator provisioning.
 - Coordination mechanisms for concurrent catalog and Profile operations.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
-- Detailed search, filter, confirmation, and navigation behavior from the initial customer requirements.
+- Search patterns, input normalization, and live search for products and recipes.
+- Recipe-list scope and whether list browsing replaces the original previous/next and post-deletion navigation rules.
+- List refresh and position after catalog changes.
+- Confirmation messages, cancellation behavior, and handling missing records beyond the existing request-rejection rules.
+- Saving forms whose related data has not fully loaded.
