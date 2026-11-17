@@ -22,11 +22,11 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 ## Functional Requirements
 
 1. **Browse the catalog.** The system displays dish details and photos.
-2. **Search and filter.** Users select one or more categories. As users type, the system searches dish names while applying the category filter.
+2. **Search and filter.** Users can search dish, product, and recipe names in their respective lists. As users type in the dish search, the system applies the selected category filter. A dish must match the search and any selected category; selecting no categories includes all categories.
 3. **View an ingredient list.** Users open the ingredient list for a selected dish. The system displays the dish name, products, and weight of each ingredient.
 4. **Add a dish.** Users enter details, select a category, add a photo, and build an ingredient list from the product catalog. The system displays the selected photo and lets users remove an ingredient added by mistake before saving.
 5. **Delete a dish.** The system requests confirmation before deleting the selected dish. After confirmation, the system deletes the dish and its ingredient list.
-6. **View recipes.** The system displays the dish name, ingredient list, and preparation instructions. Users navigate to the previous or next entry.
+6. **View recipes.** Users open a recipe from a list and return to that list with Back. The system displays the dish name, ingredient list, and preparation instructions. The original previous/next navigation remains subject to clarification in the [first-version requirements](docs/first-version.md#recipe-browsing).
 7. **Add a recipe.** Users select a dish without a recipe and enter preparation instructions.
 8. **Edit and delete a recipe.** Users edit the recipe text or delete the recipe. The system requests confirmation for each action.
 9. **Browse products.** The system displays product names and their protein, fat, and carbohydrate values.
