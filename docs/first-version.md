@@ -47,6 +47,18 @@ The calculation does not model nutrient losses or separate energy contributions 
 Changes to a product's nutrient values update the nutrient and calorie values of existing dishes that use that product.
 This update may be delayed; the application may display previous values until recalculation completes, without a pending-update indicator.
 
+### Nutrition updates
+
+During normal operation, updated dish nutrition must become available through server reads within 60 seconds after a product change is saved successfully.
+This limit does not require an already open WPF screen to refresh automatically.
+During a prolonged recalculation failure, users continue working with the catalog and see previous values without a warning.
+The system automatically recalculates affected dishes after recovery.
+Recalculation may skip intermediate product changes, but must eventually reflect the latest saved product values and dish ingredient list.
+Duplicate or delayed processing must not replace an up-to-date result with an older result.
+These requirements apply when product values and a dish's ingredient list change concurrently.
+After recovery, server reads return recalculated values once processing completes; an already open screen may still show its previous values.
+The 60-second limit is a requirement for normal operation, not a guarantee during a recalculation failure.
+
 ## Relationships
 
 A dish has an ingredient list.
@@ -133,7 +145,8 @@ The following decisions require further design work:
 - Microservice responsibilities and interactions.
 - Calculation precision, rounding rules, and whether to display nutrition per 100 g of the finished dish.
 - The predefined tag set.
-- Maximum acceptable delay and failure handling for dish nutrition updates after product changes.
+- Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
+- Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
 - Session behavior, access revocation, and initial Administrator provisioning.
 - Behavior when multiple clients edit or delete related records concurrently.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
