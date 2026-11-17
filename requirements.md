@@ -124,9 +124,10 @@ This clarification supersedes the source documents' reference to the Cook role.
 - Administrators have no action to request early permanent deletion.
 - Delayed cleanup retains the deleted Account without enabling sign-in or restoration.
 - Permanent deletion removes the Account, its Profile, and its sign-in data.
-- Deleting a user account preserves the dishes and recipes created by that user.
-- After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
-- After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
+- Deleting a user account preserves the products, dishes, and recipes created or last edited by that user.
+- After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's or last editor's name or login.
+- After permanent deletion, preserved catalog records contain no personal data identifying the deleted author or last editor.
+- The system clears references to the permanently deleted Account asynchronously and preserves each record's last modification time.
 - The system rejects deletion or role changes that would leave no active Administrator account.
 - This protection also applies to concurrent requests and operator-driven role changes.
 - When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.

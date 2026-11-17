@@ -26,7 +26,10 @@ Variants with different products or ingredient weights are separate dishes.
 
 **Author**:
 The user who created a product, dish, or recipe.
-Each record has one author, whose authorship remains unchanged after edits.
+Editing a record or deleting its author's Account never transfers authorship.
+
+**Last editor**:
+The user who most recently saved a product, dish, or recipe.
 
 **Administrator**:
 A user role with permission to manage all catalog content, without permission to administer other Users or Accounts.
