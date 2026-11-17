@@ -71,8 +71,8 @@ Soft deletion retains a record but hides it from ordinary lists and search.
 Soft deletion hides a dish and its ingredient list together.
 The system rejects product deletion while any dish's ingredient list references the product, including soft-deleted dishes.
 Soft deletion of a dish also soft-deletes its recipes.
-The first version does not support restoring soft-deleted records.
-The retention period for each soft-deleted record is 14 days, starting at its soft deletion.
+The first version does not support restoring soft-deleted catalog records.
+The retention period for each soft-deleted catalog record is 14 days, starting at its soft deletion.
 A background process deletes soft-deleted records permanently after the retention period.
 
 ## User permissions
@@ -87,11 +87,44 @@ Administrators and Chefs can view, add, edit, and delete any recipe.
 Managers can only view dishes and recipes and can view, add, edit, and delete products.
 Chefs can only view products.
 
-## User account deletion
+## Account identity
 
+An Account's login cannot change after registration.
+The system trims surrounding login whitespace before validation during registration and sign-in.
+The [customer requirements](../requirements.md#registration-and-sign-in) define login length, allowed characters, and case-insensitive comparison.
+A deleted Account reserves its login until permanent deletion.
+After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
+See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md) for the identity and restoration trade-offs.
+
+## Account lifecycle
+
+An Account has two states: active and deleted.
+Only Administrators can delete an Account; the Profile provides no self-deletion action.
 User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
+Repeated deletion requests for an already deleted Account do not restart its retention period.
+
+Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
+For a deleted Account, only viewing and restoration are available; role changes and password resets require restoration first.
+Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
+Restoration requires no password reset.
+Deleting an Account after restoration starts a new 30-day retention period.
+
+The Account retention period is 720 hours, measured from soft deletion.
+After this period, the system may permanently delete an Account through background cleanup.
+Administrators cannot request early permanent deletion.
+If background cleanup is delayed, restoration remains available until the Account is actually removed from the database.
+Permanent deletion removes the Account, its Profile, and its sign-in data.
+This Account retention period is separate from the 14-day catalog retention period.
+
+If restoration succeeds first, the Account becomes active and the competing cleanup cannot delete it.
+If permanent deletion completes first, the system tells the Administrator that restoration is impossible.
+
 Deleting a user account preserves the dishes and recipes created by that user.
 The system rejects deletion or role changes that would leave no active Administrator account.
+
+After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
+After Account restoration, preserved dishes and recipes display the author's name from the restored Profile.
+After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
 
 ## Open decisions
 
@@ -101,7 +134,6 @@ The following decisions require further design work:
 - Calculation precision, rounding rules, and whether to display nutrition per 100 g of the finished dish.
 - The predefined tag set.
 - Maximum acceptable delay and failure handling for dish nutrition updates after product changes.
-- User account retention, restoration, and the display of authorship after account deletion.
 - Session behavior, access revocation, and initial Administrator provisioning.
 - Behavior when multiple clients edit or delete related records concurrently.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.

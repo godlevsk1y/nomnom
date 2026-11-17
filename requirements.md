@@ -14,7 +14,9 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - **Product**: a catalog item with a name and protein, fat, and carbohydrate values per 100 g of product. Users select products for a dish's ingredient list.
 - **Ingredient**: a product and its weight in a specific dish. Ingredients form the dish's ingredient list.
 - **Recipe**: text that describes how to prepare a dish. The system stores recipes separately from ingredient lists.
-- **User**: an account with a login, first name, last name, patronymic, birth date, phone number, address, and role.
+- **User**: a person who uses NomNom through an Account.
+- **Account**: a User's identity in NomNom, comprising a login, password, role, and state.
+- **Profile**: an Account's personal data: first name, last name, patronymic, birth date, phone number, and address.
 - **Role**: a set of permissions that determines which actions a user can perform.
 
 ## Functional Requirements
@@ -47,6 +49,12 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - Users can open registration from the sign-in screen.
 - Registration requires a first name, last name, login, password, and password confirmation. All five fields are mandatory.
 - Each login must be unique. The system rejects a login already used by another account and explains the problem.
+- A login must contain 5–50 characters: Latin letters, digits, `_`, `-`, or `.`.
+- Login comparison ignores case during registration and sign-in; `Chef01` and `chef01` identify the same login.
+- The system trims surrounding login whitespace before validation during registration and sign-in.
+- A login cannot change after registration.
+- A deleted Account reserves its login until permanent deletion.
+- After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
 - The system creates an account only after all registration checks pass.
 - The system assigns the Chef (Шеф-повар) role to new accounts by default.
 - Users sign in with their login and password. Both fields are mandatory.
@@ -99,8 +107,25 @@ This clarification supersedes the source documents' reference to the Cook role.
 - Administrators cannot edit another user's personal details. They can change the selected user's role and reset that user's password.
 - Administrators can add a user through the registration process, with the same required fields and validation rules.
 - Administrators can delete the selected user. After adding or deleting a user, the system refreshes the user list.
+- Only Administrators can delete an Account; the Profile provides no self-deletion action.
 - User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
+- An Account has two states: active and deleted.
+- Administrators can view deleted Accounts in a separate list and restore them until permanent deletion removes their records from the database.
+- For a deleted Account, only viewing and restoration are available; role changes and password resets require restoration first.
+- Restoration returns the same Account to the active state with its existing Profile, login, password, and role.
+- Restoration requires no password reset and returns the author's displayed name to preserved dishes and recipes.
+- Repeated deletion requests for an already deleted Account do not restart its retention period.
+- Deleting an Account after restoration starts a new 30-day retention period.
+- The Account retention period is 720 hours, measured from soft deletion.
+- After 30 days from soft deletion, the system may permanently delete an Account through background cleanup.
+- Administrators cannot request early permanent deletion.
+- If background cleanup is delayed, restoration remains available until the Account is actually removed from the database.
+- If restoration succeeds first, the Account becomes active and the competing cleanup cannot delete it.
+- If permanent deletion completes first, the system tells the Administrator that restoration is impossible.
+- Permanent deletion removes the Account, its Profile, and its sign-in data.
 - Deleting a user account preserves the dishes and recipes created by that user.
+- After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's name or login.
+- After permanent deletion, preserved dishes and recipes contain no personal data identifying the deleted author.
 - The system rejects deletion or role changes that would leave no active Administrator account.
 - To reset a password, administrators enter a new password and its confirmation. The system identifies the selected user by name.
 - Before replacing the password, the system requests confirmation and names the affected user.

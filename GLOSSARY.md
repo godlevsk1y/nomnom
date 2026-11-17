@@ -4,6 +4,15 @@ NomNom is a shared culinary catalog of products, dishes, and recipes.
 
 ## Language
 
+**User**:
+A person who uses NomNom through an Account.
+
+**Account**:
+A User's identity in NomNom, comprising a login, password, role, and state.
+
+**Profile**:
+An Account's personal data: first name, last name, patronymic, birth date, phone number, and address.
+
 **Product**:
 A catalog item describing a food in a specific state, used in a dish's ingredient list.
 Dry rice and cooked rice are different products.
