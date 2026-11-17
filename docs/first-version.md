@@ -1,7 +1,8 @@
 # First version
 
 This document records the first-version requirements confirmed by the owner.
-It refines the [initial customer requirements](../requirements.md) and takes precedence where the two documents differ.
+It refines the [initial customer requirements](../requirements.md).
+Requirements from the documents listed under Additional Source Documents in requirements.md take precedence over conflicting decisions here.
 The remaining decisions are listed at the end.
 
 ## Purpose and application
@@ -69,7 +70,7 @@ If saving fails, the system applies none of those changes.
 
 Soft deletion retains a record but hides it from ordinary lists and search.
 Soft deletion hides a dish and its ingredient list together.
-The system rejects product deletion while the product appears in any dish that is not soft-deleted.
+The system rejects product deletion while any dish's ingredient list references the product, including soft-deleted dishes.
 Soft deletion of a dish also soft-deletes its recipes.
 The first version does not support restoring soft-deleted records.
 The retention period for each soft-deleted record is 14 days, starting at its soft deletion.
@@ -78,7 +79,10 @@ A background process deletes soft-deleted records permanently after the retentio
 ## User permissions
 
 All users can view the shared dish catalog.
-Only a dish's author may edit or delete that dish.
+The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations and user administration.
+Administrators and Chefs can edit or delete any dish, regardless of its author.
+Managers can only view dishes and can view, add, edit, and delete products.
+Chefs can only view products.
 
 ## Open decisions
 
@@ -88,7 +92,7 @@ The following decisions require further design work:
 - Calculation precision, rounding rules, and whether to display nutrition per 100 g of the finished dish.
 - The predefined tag set.
 - Maximum acceptable delay and failure handling for dish nutrition updates after product changes.
-- Registration, sign-in, anonymous access, and permissions for products and recipes.
+- Anonymous access, whether Cook and Chef identify the same role, and recipe permissions for Managers and Chefs.
 - Behavior when multiple clients edit or delete related records concurrently.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
 - Detailed search, filter, confirmation, and navigation behavior from the initial customer requirements.
