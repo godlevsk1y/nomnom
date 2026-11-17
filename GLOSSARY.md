@@ -18,6 +18,16 @@ Variants with different products or ingredient weights are separate dishes.
 **Dish author**:
 The user who created a dish.
 
+**Administrator**:
+A user role with permission to manage users and all catalog content.
+
+**Manager**:
+A user role with permission to manage products and view dishes and recipes.
+
+**Chef**:
+A user role with permission to manage dishes and recipes and view products.
+_Avoid_: Cook
+
 **Tag**:
 A label of type Category or Base used to classify dishes.
 

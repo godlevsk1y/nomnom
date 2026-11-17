@@ -1,7 +1,7 @@
 # Culinary Information System Requirements
 
-This document contains the initial customer requirements.
-The [first-version requirements](docs/first-version.md) record later decisions and take precedence where the documents differ.
+This document contains the customer requirements.
+The [first-version requirements](docs/first-version.md) refine the remaining initial requirements.
 
 ## System Purpose
 
@@ -11,9 +11,11 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 
 - **Dish**: name, category, base, yield, and photo.
 - **Category**: a group of dishes used for browsing and filtering.
-- **Product**: a catalog item that users select for a dish's ingredient list.
+- **Product**: a catalog item with a name and protein, fat, and carbohydrate values per 100 g of product. Users select products for a dish's ingredient list.
 - **Ingredient**: a product and its weight in a specific dish. Ingredients form the dish's ingredient list.
 - **Recipe**: text that describes how to prepare a dish. The system stores recipes separately from ingredient lists.
+- **User**: an account with a login, first name, last name, patronymic, birth date, phone number, address, and role.
+- **Role**: a set of permissions that determines which actions a user can perform.
 
 ## Functional Requirements
 
@@ -25,6 +27,9 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 6. **View recipes.** The system displays the dish name, ingredient list, and preparation instructions. Users navigate to the previous or next entry.
 7. **Add a recipe.** Users select a dish without a recipe and enter preparation instructions.
 8. **Edit and delete a recipe.** Users edit the recipe text or delete the recipe. The system requests confirmation for each action.
+9. **Browse products.** The system displays product names and their protein, fat, and carbohydrate values.
+10. **Add a product.** Users enter the product name and nutrient values. After saving, the product appears in the product list.
+11. **Delete a product.** Users select a product, and the system requests confirmation before deletion. If no product is selected, the system asks users to select one. After deletion, the system refreshes the list and removes the product from it.
 
 ## Core Rules
 
@@ -34,3 +39,69 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - The system validates numeric fields before saving.
 - A dish can exist without a recipe. A dish can have multiple recipes.
 - After deleting a recipe, the system displays the next entry. If users delete the last entry, the system displays the first.
+- The system rejects deletion of a product while any dish's ingredient list references it.
+
+## Registration and Sign-in
+
+- Registration and sign-in are required before users can access the catalog.
+- Users can open registration from the sign-in screen.
+- Registration requires a first name, last name, login, password, and password confirmation. All five fields are mandatory.
+- Each login must be unique. The system rejects a login already used by another account and explains the problem.
+- The system creates an account only after all registration checks pass.
+- The system assigns the Chef (Шеф-повар) role to new accounts by default.
+- Users sign in with their login and password. Both fields are mandatory.
+- If credentials are missing or incorrect, the system rejects sign-in and displays an explanation.
+- After successful sign-in, the system opens the main screen and identifies the current user by name.
+- Users can sign out. The system clears the current user's session and returns to the sign-in screen.
+
+## Password Rules
+
+- A password must contain at least six characters, including one uppercase letter, one digit, and one of these symbols: `! @ # $ % ^`.
+- Password confirmation must match the password.
+- The system applies these rules during registration, profile password changes, and administrator password resets.
+- The system must not store passwords in plain text.
+
+## User Profile
+
+- Signed-in users can view and edit their own profile.
+- The profile displays the current user's first name, last name, patronymic, birth date, phone number, and address.
+- First name and last name are mandatory. Patronymic, birth date, phone number, and address are optional.
+- Users cannot change their role through their profile.
+- When users open their profile, the system fills the profile fields with their current data.
+- Password change fields remain hidden until users choose to change their password. The system then displays empty current-password, new-password, and confirmation fields.
+- To change a password, users must fill all three password fields and supply the correct current password.
+- The new password and its confirmation must pass the password rules before the system replaces the password.
+- Users can save other profile changes without changing their password.
+- After saving, the system updates the current user's profile. When users close the profile, the main screen displays their updated name.
+
+## Role Permissions
+
+The source documents and owner-confirmed clarifications define the following role permissions.
+Unavailable actions must not be accessible through the interface.
+
+| Role | Dishes | Products | Recipes | User administration |
+| --- | --- | --- | --- | --- |
+| Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Allowed |
+| Manager (Менеджер) | View only | View, add, edit, delete | View only | Not allowed |
+| Chef (Шеф-повар) | View, add, edit, delete | View only | View, add, edit, delete | Not allowed |
+
+These customer permissions take precedence over the first-version author-only restriction on dish editing and deletion.
+Administrators and Chefs can edit or delete any dish, regardless of its author.
+Administrators and Chefs can edit or delete any recipe, regardless of its author.
+The owner confirmed exactly three roles: Administrator (Администратор), Manager (Менеджер), and Chef (Шеф-повар).
+Cook (Повар) is not a separate role or an alternative name.
+This clarification supersedes the source documents' reference to the Cook role.
+
+## User Administration
+
+- Only administrators can access user administration. The system hides this area from other users.
+- Administrators can view the user list and select a user to view that user's personal details and role.
+- Administrators cannot edit another user's personal details. They can change the selected user's role and reset that user's password.
+- Administrators can add a user through the registration process, with the same required fields and validation rules.
+- Administrators can delete the selected user. After adding or deleting a user, the system refreshes the user list.
+- User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
+- Deleting a user account preserves the dishes and recipes created by that user.
+- The system rejects deletion or role changes that would leave no active Administrator account.
+- To reset a password, administrators enter a new password and its confirmation. The system identifies the selected user by name.
+- Before replacing the password, the system requests confirmation and names the affected user.
+- After confirmation and successful password validation, the system replaces the selected user's password. If administrators cancel, the password remains unchanged.

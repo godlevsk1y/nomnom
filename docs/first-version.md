@@ -1,7 +1,7 @@
 # First version
 
 This document records the first-version requirements confirmed by the owner.
-It refines the [initial customer requirements](../requirements.md) and takes precedence where the two documents differ.
+It refines the [initial customer requirements](../requirements.md).
 The remaining decisions are listed at the end.
 
 ## Purpose and application
@@ -65,11 +65,11 @@ Each product can appear at most once in a dish's ingredient list.
 The system saves dish details and the entire ingredient list together when adding or editing a dish.
 If saving fails, the system applies none of those changes.
 
-## Deletion
+## Catalog deletion
 
 Soft deletion retains a record but hides it from ordinary lists and search.
 Soft deletion hides a dish and its ingredient list together.
-The system rejects product deletion while the product appears in any dish that is not soft-deleted.
+The system rejects product deletion while any dish's ingredient list references the product, including soft-deleted dishes.
 Soft deletion of a dish also soft-deletes its recipes.
 The first version does not support restoring soft-deleted records.
 The retention period for each soft-deleted record is 14 days, starting at its soft deletion.
@@ -77,8 +77,21 @@ A background process deletes soft-deleted records permanently after the retentio
 
 ## User permissions
 
-All users can view the shared dish catalog.
-Only a dish's author may edit or delete that dish.
+Users must register and sign in before accessing the shared dish catalog.
+All signed-in users can view the shared dish catalog.
+The system has exactly three roles: Administrator, Manager, and Chef.
+New accounts receive the Chef role by default.
+The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations and user administration.
+Administrators and Chefs can edit or delete any dish, regardless of its author.
+Administrators and Chefs can view, add, edit, and delete any recipe.
+Managers can only view dishes and recipes and can view, add, edit, and delete products.
+Chefs can only view products.
+
+## User account deletion
+
+User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
+Deleting a user account preserves the dishes and recipes created by that user.
+The system rejects deletion or role changes that would leave no active Administrator account.
 
 ## Open decisions
 
@@ -88,7 +101,8 @@ The following decisions require further design work:
 - Calculation precision, rounding rules, and whether to display nutrition per 100 g of the finished dish.
 - The predefined tag set.
 - Maximum acceptable delay and failure handling for dish nutrition updates after product changes.
-- Registration, sign-in, anonymous access, and permissions for products and recipes.
+- User account retention, restoration, and the display of authorship after account deletion.
+- Session behavior, access revocation, and initial Administrator provisioning.
 - Behavior when multiple clients edit or delete related records concurrently.
 - Coordination of deletion across microservices and dependency handling during physical cleanup.
 - Detailed search, filter, confirmation, and navigation behavior from the initial customer requirements.
