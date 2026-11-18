@@ -1,31 +1,41 @@
 """Acceptance checks through Docker Compose and real PostgreSQL connections."""
 
+from __future__ import annotations
+
+from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+from typing import ClassVar, Optional
 import unittest
 import uuid
 
 
-ROOT = Path(__file__).resolve().parents[2]
-PREFIXES = ("POSTGRES_", "AUTH_", "CATALOG_", "FILE_")
-SERVICES = ("AUTH", "CATALOG", "FILE")
+ROOT: Path = Path(__file__).resolve().parents[2]
+PREFIXES: tuple[str, ...] = ("POSTGRES_", "AUTH_", "CATALOG_", "FILE_")
+SERVICES: tuple[str, ...] = ("AUTH", "CATALOG", "FILE")
 
 
-def assert_no_passwords(test_case, values, output):
+def assert_no_passwords(
+    test_case: unittest.TestCase,
+    values: Mapping[str, str],
+    output: str,
+) -> None:
     for name, secret in values.items():
         if name.endswith("PASSWORD"):
             test_case.assertNotIn(secret, output)
 
 
 class ComposeEnvironment:
-    def __init__(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="nomnom-acceptance-")
-        self.project = "nomnom-acceptance-" + uuid.uuid4().hex[:12]
-        self.values = {
+    def __init__(self) -> None:
+        self.directory: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(
+            prefix="nomnom-acceptance-",
+        )
+        self.project: str = "nomnom-acceptance-" + uuid.uuid4().hex[:12]
+        self.values: dict[str, str] = {
             "POSTGRES_USER": "acceptance_admin",
             "POSTGRES_DB": "postgres",
             "POSTGRES_PASSWORD": secrets.token_hex(24),
@@ -36,12 +46,17 @@ class ComposeEnvironment:
                 f"{service}_DB_USER": service.lower() + "_login",
                 f"{service}_DB_PASSWORD": secrets.token_hex(24) + "'\\$",
             })
-        self.environment = {
+        self.environment: dict[str, str] = {
             key: value for key, value in os.environ.items()
             if not key.startswith(PREFIXES) and key != "COMPOSE_FILE"
         }
 
-    def compose(self, *arguments, values=None, input_text=None):
+    def compose(
+        self,
+        *arguments: str,
+        values: Optional[Mapping[str, str]] = None,
+        input_text: Optional[str] = None,
+    ) -> subprocess.CompletedProcess[str]:
         env_file = Path(self.directory.name) / "acceptance.env"
         # Compose single quotes preserve dollars; escape embedded quotes.
         env_file.write_text("".join(
@@ -57,16 +72,18 @@ class ComposeEnvironment:
             timeout=180, input=input_text,
         )
 
-    def close(self):
+    def close(self) -> None:
         self.directory.cleanup()
 
 
 class ComposeConfigurationTests(unittest.TestCase):
-    def setUp(self):
+    deployment: ComposeEnvironment
+
+    def setUp(self) -> None:
         self.deployment = ComposeEnvironment()
         self.addCleanup(self.deployment.close)
 
-    def test_compose_describes_private_postgres_with_persistent_storage(self):
+    def test_compose_describes_private_postgres_with_persistent_storage(self) -> None:
         result = self.deployment.compose("config", "--format", "json")
         self.assertEqual(result.returncode, 0, result.stderr)
         config = json.loads(result.stdout)
@@ -84,7 +101,7 @@ class ComposeConfigurationTests(unittest.TestCase):
         self.assertEqual(postgres["healthcheck"]["start_period"], "30s")
         self.assertIn("pg_isready", " ".join(postgres["healthcheck"]["test"]))
 
-    def test_missing_initialization_values_fail_without_disclosing_secrets(self):
+    def test_missing_initialization_values_fail_without_disclosing_secrets(self) -> None:
         for key in self.deployment.values:
             for missing in (True, False):
                 with self.subTest(key=key, missing=missing):
@@ -100,8 +117,10 @@ class ComposeConfigurationTests(unittest.TestCase):
 
 
 class PostgresAcceptanceTests(unittest.TestCase):
+    deployment: ClassVar[ComposeEnvironment]
+
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         cls.deployment = ComposeEnvironment()
         cls.addClassCleanup(cls.deployment.close)
         cls.addClassCleanup(cls.cleanup_deployment)
@@ -110,12 +129,18 @@ class PostgresAcceptanceTests(unittest.TestCase):
             raise AssertionError("Isolated PostgreSQL startup failed: " + result.stderr)
 
     @classmethod
-    def cleanup_deployment(cls):
+    def cleanup_deployment(cls) -> None:
         result = cls.deployment.compose("down", "--volumes", "--remove-orphans")
         if result.returncode:
             raise AssertionError("Could not remove isolated acceptance resources: " + result.stderr)
 
-    def sql(self, service, sql, database=None, password=None):
+    def sql(
+        self,
+        service: str,
+        sql: str,
+        database: Optional[str] = None,
+        password: Optional[str] = None,
+    ) -> subprocess.CompletedProcess[str]:
         values = self.deployment.values
         return self.deployment.compose(
             "exec", "-T", "--env",
@@ -126,12 +151,12 @@ class PostgresAcceptanceTests(unittest.TestCase):
             "-v", "ON_ERROR_STOP=1", "-Atq", input_text=sql,
         )
 
-    def assert_sql(self, service, sql, expected):
+    def assert_sql(self, service: str, sql: str, expected: str) -> None:
         result = self.sql(service, sql)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), expected)
 
-    def test_each_role_can_manage_its_schema_but_cannot_enter_other_databases(self):
+    def test_each_role_can_manage_its_schema_but_cannot_enter_other_databases(self) -> None:
         for service in SERVICES:
             with self.subTest(service=service):
                 self.assert_sql(service, "SELECT current_user;", self.deployment.values[f"{service}_DB_USER"])
@@ -177,7 +202,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
         self.assertEqual(logs.returncode, 0, logs.stderr)
         assert_no_passwords(self, self.deployment.values, logs.stdout + logs.stderr)
 
-    def test_restart_and_recreation_preserve_data_and_stored_credentials(self):
+    def test_restart_and_recreation_preserve_data_and_stored_credentials(self) -> None:
         for service in SERVICES:
             self.assert_sql(service, """
                 CREATE TABLE public.acceptance_sentinel (message text NOT NULL);
@@ -215,8 +240,8 @@ class PostgresAcceptanceTests(unittest.TestCase):
                 self.assertIn("does not exist", result.stderr)
                 self.assert_sql(service, "DROP TABLE public.acceptance_sentinel;", "")
 
-    def test_initialization_rejects_invalid_settings_without_disclosing_secrets(self):
-        invalid_settings = (
+    def test_initialization_rejects_invalid_settings_without_disclosing_secrets(self) -> None:
+        invalid_settings: tuple[tuple[str, str, str], ...] = (
             ("AUTH_DB_PASSWORD", "", "AUTH_DB_PASSWORD"),
             ("CATALOG_DB_NAME", "", "CATALOG_DB_NAME"),
             ("FILE_DB_USER", "invalid'role", "FILE_DB_USER"),
