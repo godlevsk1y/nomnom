@@ -27,6 +27,8 @@ services:
       FILE_DB_NAME: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
       FILE_DB_USER: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
       FILE_DB_PASSWORD: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_HOST:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

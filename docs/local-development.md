@@ -124,6 +124,7 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | AuthService database and its login credentials. |
 | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | CatalogService database and its login credentials. |
 | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | FileService database and its login credentials. |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | Development PostgreSQL publication settings: `127.0.0.1:5432`. |
 | `AUTH_API_HOST`, `AUTH_API_PORT` | AuthService publication settings: `127.0.0.1:5101`. |
 | `CATALOG_API_HOST`, `CATALOG_API_PORT` | CatalogService publication settings: `127.0.0.1:5102`. |
 | `FILE_API_HOST`, `FILE_API_PORT` | FileService publication settings: `127.0.0.1:5103`. |
@@ -131,7 +132,8 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 
 All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
-The API settings configure host addresses and ports for backend applications.
+The PostgreSQL and API publication settings apply only to `infra/compose-dev.yaml`.
+Seq publication settings apply to both Compose files.
 Application and migration containers receive only their microservice's database settings.
 Their Compose entrypoint assembles the named connection string before starting the process.
 PostgreSQL receives the initialization settings for all three databases.
@@ -165,9 +167,29 @@ Changing `*_DB_PASSWORD` changes the connection string on the next container cre
 Follow the password-change procedure below before recreating application containers.
 
 For execution outside Docker, supply the named connection string with a host address reachable from the application.
-The checked-in Compose files do not publish PostgreSQL to the host.
+The development configuration publishes PostgreSQL at `127.0.0.1:5432` by default.
+`POSTGRES_HOST` and `POSTGRES_PORT` override this address and port.
 
 ## Start and inspect
+
+`infra/compose-dev.yaml` runs ASP.NET Core services with both `ASPNETCORE_ENVIRONMENT` and `DOTNET_ENVIRONMENT` set to `Development`.
+It publishes PostgreSQL, the selected APIs, and Seq to the host.
+Default host endpoints are `127.0.0.1:5432` for PostgreSQL, ports `5101`–`5103` for APIs, and port `5341` for Seq.
+
+Start all three services and their dependencies for development:
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth --profile catalog --profile file up -d --build --wait --wait-timeout 180
+```
+
+Complete the [NuGet credentials setup](#nuget-packages) before building service images.
+Select one profile to start only that service and its dependencies.
+Without a profile or explicit service selection, either configuration starts PostgreSQL only.
+
+`infra/compose.yaml` runs ASP.NET Core services in `Production` and publishes only Seq.
+APIs and PostgreSQL remain reachable inside the Compose network; a reverse proxy is not configured yet.
+Both files are standalone configurations; select one with `-f`.
+The commands below use `infra/compose.yaml` for the private PostgreSQL workflow.
 
 Validate configuration without printing resolved secrets.
 

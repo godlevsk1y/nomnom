@@ -97,8 +97,6 @@ services:
         condition: service_completed_successfully
       seq:
         condition: service_started
-    ports:
-      - "${AUTH_API_HOST:-127.0.0.1}:${AUTH_API_PORT:-5101}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
       interval: 10s
@@ -155,8 +153,6 @@ services:
         condition: service_completed_successfully
       seq:
         condition: service_started
-    ports:
-      - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
       interval: 10s
@@ -212,8 +208,6 @@ services:
         condition: service_completed_successfully
       seq:
         condition: service_started
-    ports:
-      - "${FILE_API_HOST:-127.0.0.1}:${FILE_API_PORT:-5103}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
       interval: 10s

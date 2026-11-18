@@ -18,6 +18,9 @@ dotnet build apps/AuthService/AuthService.slnx
 
 ## Start with Compose
 
+These commands use `infra/compose-dev.yaml`, which runs ASP.NET Core services in Development and publishes API and PostgreSQL ports.
+Use `infra/compose.yaml` for Production; it publishes only Seq and keeps API and PostgreSQL ports inside the Compose network.
+
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
 Configure `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD` in `.env`.
 Compose assembles the connection string for both the application and its migration container.
@@ -27,16 +30,16 @@ Docker uses this variable through a BuildKit secret during package restoration a
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth config --quiet
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth up -d --build --wait --wait-timeout 180
 ```
 
 Alternatively, select `auth` explicitly; Compose starts its dependencies automatically.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180 auth
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth ps -a
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth logs auth-migrations auth
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180 auth
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth ps -a
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth logs auth-migrations auth
 ```
 
 Without a backend profile or explicit service selection, Compose starts PostgreSQL only.
@@ -66,7 +69,8 @@ Compose runs Web with an init process so an unhandled startup exception terminat
 
 For execution outside Compose, supply `ConnectionStrings__AuthServiceDbContext` through your secret manager or shell environment.
 Use a prepared PostgreSQL database reachable from the application host.
-The checked-in Compose files do not publish PostgreSQL to the host.
+The development configuration publishes PostgreSQL at `127.0.0.1:5432` by default.
+`POSTGRES_HOST` and `POSTGRES_PORT` override this address and port.
 Set `Seq__ServerUrl` to a reachable Seq address.
 Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
@@ -83,7 +87,7 @@ Add real migrations only when a later task requires them.
 To execute the bundle again against the existing database:
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth run --rm auth-migrations
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth run --rm auth-migrations
 ```
 
 ## Health checks and logging
@@ -106,7 +110,6 @@ Successful health requests use Debug level; failed requests use Error level.
 OpenAPI and Scalar are available only outside Production, matching CatalogService.
 The development launch profile opens `http://localhost:5101/scalar/`.
 
-For the Development Compose environment, substitute `infra/compose-dev.yaml` in the startup commands.
 For execution outside Compose, supply the configuration above and run:
 
 ```sh
@@ -116,7 +119,7 @@ dotnet run --project apps/AuthService/src/AuthService.Web
 ## Stop
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile auth down
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth down
 ```
 
 This command retains database and Seq volumes.
