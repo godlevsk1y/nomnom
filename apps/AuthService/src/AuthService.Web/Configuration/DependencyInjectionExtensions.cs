@@ -48,8 +48,11 @@ public static class DependencyInjectionExtensions
     private static IServiceCollection AddHealthCheckEndpoints(this IServiceCollection services,
         IConfiguration configuration)
     {
-        var seqUrl = configuration["Seq:ServerUrl"] ??
-                     throw new InvalidOperationException("Seq:ServerUrl is not configured.");
+        var seqUrl = configuration["Seq:ServerUrl"];
+        if (string.IsNullOrWhiteSpace(seqUrl))
+        {
+            throw new InvalidOperationException("Seq:ServerUrl is not configured.");
+        }
 
         services.AddHealthChecks()
             .AddCheck(
