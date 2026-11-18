@@ -17,23 +17,23 @@ dotnet build apps/FileService/FileService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
-Configure the [backend connection string override](../../docs/local-development.md#backend-connection-strings) for this service.
-The checked-in Compose files supply `Database__*` settings, but the application reads only its named connection string.
+Set the named connection strings in `.env`, as described in the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings).
+Compose passes each service's connection string to its application and migration container.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file config --quiet
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file up -d --build --wait --wait-timeout 180
 ```
 
 Alternatively, select `file` explicitly; Compose starts its dependencies automatically.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" up -d --build --wait --wait-timeout 180 file
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file ps -a
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file logs file-migrations file
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180 file
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file ps -a
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file logs file-migrations file
 ```
 
 Without any backend profile or explicit service selection, Compose starts PostgreSQL only.
@@ -53,11 +53,10 @@ Use `ConnectionStrings__FileServiceDbContext` for the equivalent environment var
 The code does not construct a connection string from `Database__Host`, `Database__Name`, `Database__User`, or `Database__Password`.
 It has no fallback for a missing or empty connection string and no application validation naming individual database settings.
 
-Compose passes `FILE_DB_NAME`, `FILE_DB_USER`, and `FILE_DB_PASSWORD` as `Database__*` settings, with `Database__Host=postgres`.
-These settings do not configure the current PostgreSQL registration.
-The local override must pass the named connection string to both `file` and `file-migrations`.
-Use only this service's database credentials in that string.
-Compose validates required `FILE_DB_*` values before container creation, but does not validate the application connection string.
+Compose passes `ConnectionStrings__FileServiceDbContext` from `.env` or the shell environment to both `file` and `file-migrations`.
+Use `Host=postgres` and this service's database, login role, and current password in that string.
+The `FILE_DB_*` settings configure PostgreSQL initialization; they do not construct the application connection string.
+Compose rejects missing or empty connection strings before container creation.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
 For execution outside Compose, supply `ConnectionStrings__FileServiceDbContext` through your secret manager or shell environment.
@@ -77,7 +76,7 @@ dotnet run --project apps/FileService/src/FileService.Web
 ```
 
 The launch profile opens `http://localhost:5103/scalar/`.
-For Compose Development startup, replace `infra/compose.yaml` with `infra/compose-dev.yaml` and retain the same local override.
+For Compose Development startup, replace `infra/compose.yaml` with `infra/compose-dev.yaml`.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `file-migrations` waits for healthy PostgreSQL; `file` waits for successful bundle completion.
@@ -92,7 +91,7 @@ Add real migrations only when a later task requires them.
 To execute the bundle again against the existing database:
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file run --rm file-migrations
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file run --rm file-migrations
 ```
 
 ## Health checks and logging
@@ -117,7 +116,7 @@ OpenAPI and Scalar are available only outside Production, as in the supplied app
 ## Stop
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file down
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file down
 ```
 
 This command retains database and Seq volumes.

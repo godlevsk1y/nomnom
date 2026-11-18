@@ -100,7 +100,8 @@ chmod 600 .env
 ```
 
 Set four distinct passwords in `.env`: `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, and `FILE_DB_PASSWORD`.
-The tracked template intentionally leaves passwords empty.
+Set the three named backend connection strings listed below.
+The tracked template intentionally leaves passwords and connection strings empty.
 Git ignores `.env` and other local `.env.*` files, except `.env.example`.
 
 Single-quote passwords containing `$` or `#` to preserve their literal values.
@@ -128,11 +129,11 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `FILE_API_HOST`, `FILE_API_PORT` | FileService publication settings: `127.0.0.1:5103`. |
 | `SEQ_HOST`, `SEQ_PORT` | Shared Seq UI and HTTP ingestion endpoint: `127.0.0.1:5341`. |
 
-All database initialization settings are required and must be nonempty.
+All database initialization settings and named backend connection strings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
 The API settings configure host addresses and ports for backend applications.
-Application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
-The application code does not consume those `Database__*` settings; configure the named connection strings described below.
+Application and migration containers receive only their microservice's named connection string.
+PostgreSQL receives the separate initialization settings.
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
 
 ## Backend connection strings
@@ -147,38 +148,19 @@ Missing or empty connection strings have no application fallback.
 | CatalogService | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
 | FileService | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
 
-The checked-in Compose files supply `Database__*` settings but do not pass these connection strings.
-Backend startup therefore requires a local Compose override that supplies the connection string to both containers.
-Exporting a variable in the host shell alone does not pass it into a container.
-Compose configuration validation does not detect this application configuration gap.
+Set all three connection-string variables in `.env` or export them through your secret manager.
+Both Compose files pass each variable unchanged to its application's container and migration container.
+Compose validates all required variables even when their backend profiles are disabled.
+No local Compose override is required.
 
-For FileService, supply `ConnectionStrings__FileServiceDbContext` through your secret manager or shell environment.
-Use `Host=postgres`, the configured `FILE_DB_NAME`, `FILE_DB_USER`, and the database's current password in the connection string.
-Use Npgsql connection-string quoting for values containing semicolons or quotation marks.
+For each connection string, use `Host=postgres` and the matching service's database name, login role, and current password.
+For FileService, the format is `Host=postgres;Database=nomnom_file;Username=nomnom_file;Password="<password>"`.
+Replace the example database and role if `FILE_DB_NAME` or `FILE_DB_USER` differs.
+Within a double-quoted Npgsql value, double each embedded double quote.
+Single-quote the complete `.env` value to preserve dollar signs; escape embedded single quotes as `\'`.
 
-Create a local override outside the repository:
-
-```sh
-cat > /tmp/nomnom-file-connection.yaml <<'YAML'
-services:
-  file:
-    environment:
-      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}
-  file-migrations:
-    environment:
-      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}
-YAML
-export BACKEND_COMPOSE_OVERRIDE=/tmp/nomnom-file-connection.yaml
-: "${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}"
-export ConnectionStrings__FileServiceDbContext
-```
-
-The override references the secret without storing its value in the YAML file.
-For AuthService or CatalogService, replace both container names and the connection-string variable with the matching table entries.
-Set `BACKEND_COMPOSE_OVERRIDE` to the matching override path.
-When enabling multiple backends, include each backend's two containers and connection-string variable in the override.
-Include the override with `-f "$BACKEND_COMPOSE_OVERRIDE"` after the base Compose file in each backend command.
-The same override works with `infra/compose.yaml` and `infra/compose-dev.yaml`.
+The connection strings and separate `*_DB_*` initialization settings must describe the same databases and credentials.
+Updating an initialization password does not update the connection string or the password already stored in PostgreSQL.
 
 For execution outside Docker, supply the named connection string with a host address reachable from the application.
 The checked-in Compose files do not publish PostgreSQL to the host.
@@ -288,6 +270,7 @@ Enter the new password twice at the hidden prompts.
 Use the same procedure for `nomnom_catalog`, `nomnom_file`, or the administrator `nomnom_admin` as required.
 Exit psql with `\q`.
 Update the matching password in `.env` after the database change.
+For a microservice role, also update its named connection string with the new password.
 When application containers exist, recreate affected containers so they receive the new password.
 Do not pass passwords in SQL command arguments or print resolved Compose configuration when sharing diagnostics.
 
@@ -309,10 +292,11 @@ The checks use unique Compose projects, temporary environment files, random cred
 They remove their own containers, networks, volumes, and temporary files after execution.
 They do not use the developer's `.env` or `nomnom_postgres_data` volume.
 
-Checks cover Compose validation, missing settings, schema operations, role restrictions, all six forbidden connections, and incorrect passwords.
+Checks cover both Compose files' backend connection strings, Compose validation, missing settings, schema operations, role restrictions, forbidden connections, and incorrect passwords.
 Restart and container recreation checks preserve test-owned sentinel data and stored credentials despite changed environment settings.
 Sentinel tables exist only inside acceptance volumes.
-The suite checks PostgreSQL infrastructure.
+The suite checks PostgreSQL infrastructure and backend connection-string forwarding.
+It does not exercise backend startup or HTTP endpoints.
 When application projects exist, verify shared .NET settings by building their solutions.
 
 If execution is interrupted, inspect the remaining resources with the `nomnom-acceptance-` prefix.

@@ -45,10 +45,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      Database__Host: postgres
-      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
-      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
-      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      ConnectionStrings__AuthServiceDbContext: ${ConnectionStrings__AuthServiceDbContext:?Set ConnectionStrings__AuthServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -68,10 +65,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      Database__Host: postgres
-      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
-      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
-      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      ConnectionStrings__AuthServiceDbContext: ${ConnectionStrings__AuthServiceDbContext:?Set ConnectionStrings__AuthServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -97,10 +91,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      Database__Host: postgres
-      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
-      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
-      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      ConnectionStrings__CatalogServiceDbContext: ${ConnectionStrings__CatalogServiceDbContext:?Set ConnectionStrings__CatalogServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -120,10 +111,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      Database__Host: postgres
-      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
-      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
-      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      ConnectionStrings__CatalogServiceDbContext: ${ConnectionStrings__CatalogServiceDbContext:?Set ConnectionStrings__CatalogServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -148,10 +136,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      Database__Host: postgres
-      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
-      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
-      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Set ConnectionStrings__FileServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -171,10 +156,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      Database__Host: postgres
-      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
-      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
-      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Set ConnectionStrings__FileServiceDbContext in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:

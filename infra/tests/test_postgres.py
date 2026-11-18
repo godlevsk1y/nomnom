@@ -15,7 +15,7 @@ import uuid
 
 
 ROOT: Path = Path(__file__).resolve().parents[2]
-PREFIXES: tuple[str, ...] = ("POSTGRES_", "AUTH_", "CATALOG_", "FILE_")
+PREFIXES: tuple[str, ...] = ("POSTGRES_", "AUTH_", "CATALOG_", "FILE_", "ConnectionStrings__")
 SERVICES: tuple[str, ...] = ("AUTH", "CATALOG", "FILE")
 
 
@@ -46,6 +46,11 @@ class ComposeEnvironment:
                 f"{service}_DB_USER": service.lower() + "_login",
                 f"{service}_DB_PASSWORD": secrets.token_hex(24) + "'\\$",
             })
+            password = self.values[f"{service}_DB_PASSWORD"].replace('"', '""')
+            self.values[f"ConnectionStrings__{service.title()}ServiceDbContext"] = (
+                f"Host=postgres;Database={self.values[f'{service}_DB_NAME']};"
+                f"Username={self.values[f'{service}_DB_USER']};Password=\"{password}\""
+            )
         self.environment: dict[str, str] = {
             key: value for key, value in os.environ.items()
             if not key.startswith(PREFIXES) and key != "COMPOSE_FILE"
@@ -57,6 +62,7 @@ class ComposeEnvironment:
         values: Optional[Mapping[str, str]] = None,
         input_text: Optional[str] = None,
         timeout: int = 180,
+        compose_file: Path = ROOT / "infra/compose.yaml",
     ) -> subprocess.CompletedProcess[str]:
         env_file = Path(self.directory.name) / "acceptance.env"
         # Compose single quotes preserve dollars; escape embedded quotes.
@@ -67,7 +73,7 @@ class ComposeEnvironment:
         env_file.chmod(0o600)
         return subprocess.run(
             ["docker", "compose", "--project-name", self.project,
-             "--env-file", str(env_file), "-f", str(ROOT / "infra/compose.yaml"),
+             "--env-file", str(env_file), "-f", str(compose_file),
              *arguments],
             cwd=ROOT, env=self.environment, capture_output=True, text=True,
             timeout=timeout, input=input_text,
@@ -101,6 +107,34 @@ class ComposeConfigurationTests(unittest.TestCase):
         self.assertEqual(postgres["healthcheck"]["retries"], 3)
         self.assertEqual(postgres["healthcheck"]["start_period"], "30s")
         self.assertIn("pg_isready", " ".join(postgres["healthcheck"]["test"]))
+
+    def test_backends_receive_their_named_connection_strings(self) -> None:
+        for service in SERVICES:
+            password = (self.deployment.values[f"{service}_DB_PASSWORD"] + ';"# = ').replace('"', '""')
+            self.deployment.values[f"ConnectionStrings__{service.title()}ServiceDbContext"] = (
+                f"Host=postgres;Database={self.deployment.values[f'{service}_DB_NAME']};"
+                f"Username={self.deployment.values[f'{service}_DB_USER']};Password=\"{password}\""
+            )
+        for filename in ("compose.yaml", "compose-dev.yaml"):
+            with self.subTest(compose_file=filename):
+                result = self.deployment.compose(
+                    "--profile", "auth", "--profile", "catalog", "--profile", "file",
+                    "config", "--format", "json", compose_file=ROOT / "infra" / filename,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                config = json.loads(result.stdout)
+                for service in SERVICES:
+                    key = f"ConnectionStrings__{service.title()}ServiceDbContext"
+                    # Compose escapes dollars when serializing reusable configuration.
+                    expected = self.deployment.values[key].replace("$", "$$")
+                    for name in (service.lower(), service.lower() + "-migrations"):
+                        environment = config["services"][name]["environment"]
+                        self.assertTrue(environment.get(key) == expected, f"{name}: missing or modified connection string")
+                        database_keys = {
+                            setting for setting in environment
+                            if setting.startswith(("ConnectionStrings__", "Database__", "POSTGRES_"))
+                        }
+                        self.assertEqual(database_keys, {key}, name)
 
     def test_missing_initialization_values_fail_without_disclosing_secrets(self) -> None:
         for key in self.deployment.values:
