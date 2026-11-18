@@ -1,0 +1,50 @@
+# Issue #31 verification
+
+Local checks ran on macOS ARM64 on 2026-11-18.
+The implementation covers repository preparation and PostgreSQL initialization for [issue #31](https://github.com/godlevsk1y/nomnom/issues/31).
+
+## Environment
+
+| Tool | Observed version |
+| --- | --- |
+| .NET SDK selected by `global.json` | 10.0.301 |
+| Docker Engine | 29.8.2 |
+| Docker Compose | v5.6.0 |
+| Python | 3.9.6 |
+| PostgreSQL image | `postgres:18` |
+| Image digest | `sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc` |
+
+## Local results
+
+`python3 -m unittest discover -s infra/tests -v` passed all six tests in 24.300 seconds.
+Individual PostgreSQL and toolchain test files also passed during implementation.
+
+| Check | Actual result |
+| --- | --- |
+| Shared SDK and C# compilation | Temporary library built with .NET 10, zero warnings, and zero errors. |
+| Central NuGet versions | EF Core and the PostgreSQL provider restored without project-level versions. |
+| Package overrides | An explicit `VersionOverride` restored and compiled with central management enabled. |
+| Compose configuration | PostgreSQL 18, persistent storage, no published database port, and required health parameters passed. |
+| Required settings | Every missing or empty initialization value caused a named error without revealing passwords. |
+| Empty-volume initialization | Three databases and distinct login roles started successfully without product tables. |
+| Own-database access | Each role created schemas and tables, altered tables, and inserted, read, updated, and deleted data. |
+| Role restrictions | All privilege flags were false; actual role-creation and database-creation attempts failed. |
+| Cross-microservice isolation | All six forbidden connections failed with database permission errors. |
+| Authentication | Incorrect passwords failed; passwords containing quotes, backslashes, and dollars worked. |
+| Configuration validation | Missing, invalid, conflicting, and administrator-overlapping identities failed without revealing passwords. |
+| Persistence | Restart and container recreation retained sentinel data, databases, roles, and stored passwords. |
+| Changed environment | Replacement passwords failed; changed database names were not provisioned. |
+| Initialization logs | No supplied initialization password appeared in collected logs. |
+| Secret-file exclusion | Git ignored `.env` and `.env.local`, but retained `.env.example`. |
+| Shell syntax and whitespace | `bash -n` and `git diff --check` passed. |
+
+Acceptance resources used unique project names, generated credentials, and isolated volumes.
+The checks removed their resources after execution.
+No developer database volume was used.
+
+## Verification limits
+
+CI was not run, and no remote publication occurred during these checks.
+No persistent developer deployment was configured.
+Application builds, EF Core migration containers, and Desktop execution belong to later tickets.
+The package-override check exercises NuGet compatibility; it does not claim LibreWPF runtime acceptance.
