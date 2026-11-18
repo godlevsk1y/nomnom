@@ -46,6 +46,7 @@ Compose maps `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` int
 `Database__Host` is `postgres` inside the Compose network.
 The application and bundle receive only the CatalogService database credentials.
 Missing database settings stop startup with an error naming the setting.
+Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
 For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
 Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
