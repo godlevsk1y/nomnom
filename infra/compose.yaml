@@ -30,6 +30,8 @@ services:
       context: ..
       dockerfile: apps/CatalogService/Dockerfile
       target: migration
+    ulimits: &catalog-limits
+      core: 0
     environment: &catalog-database
       Database__Host: postgres
       Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
@@ -44,6 +46,7 @@ services:
       context: ..
       dockerfile: apps/CatalogService/Dockerfile
       target: runtime
+    ulimits: *catalog-limits
     environment: *catalog-database
     ports:
       - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
