@@ -55,7 +55,6 @@ public static class AppExtensions
             app.MapScalarApiReference();
         }
 
-        app.MapControllers();
         app.ConfigureHealthChecks();
 
         return app;
