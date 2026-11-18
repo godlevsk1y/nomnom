@@ -197,6 +197,8 @@ They do not use the developer's `.env` or `nomnom_postgres_data` volume.
 Checks cover Compose validation, missing settings, schema operations, role restrictions, all six forbidden connections, and incorrect passwords.
 Restart and container recreation checks preserve test-owned sentinel data and stored credentials despite changed environment settings.
 Sentinel tables exist only inside acceptance volumes.
+The suite checks PostgreSQL infrastructure.
+When application projects exist, verify shared .NET settings by building their solutions.
 
 If execution is interrupted, inspect the remaining resources with the `nomnom-acceptance-` prefix.
 Remove only the interrupted test project's resources after confirming its project name.

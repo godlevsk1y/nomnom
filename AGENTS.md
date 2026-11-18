@@ -3,6 +3,12 @@ NomNom is a culinary catalog of dishes, ingredients, photos, and recipes.
 - Before changing product behavior, read the [customer requirements](requirements.md) and [first-version requirements](docs/first-version.md).
 - When a task matches a skill in [.agents/skills/](.agents/skills/), read its `SKILL.md` before acting.
 
+## Verification records
+
+- Record issue-specific verification results and limitations in the PR description.
+- Keep reusable environment setup instructions in the relevant project documentation.
+- Create a separate issue verification file only when the specification explicitly requires it.
+
 ## GitHub Restrictions
 
 - NEVER merge Pull Requests into `main`.
