@@ -1,0 +1,165 @@
+# Development foundation
+
+This document records confirmed decisions from the foundation design discussion.
+Unresolved details remain design questions rather than implementation requirements.
+
+## Implementation stack
+
+All applications use C# and .NET 10.
+The desktop client uses WPF through `LibreWPF.Sdk/0.1.0-preview.69`; backend applications use ASP.NET Core.
+Microservices use PostgreSQL for database data.
+See [the implementation stack](adr/0011-dotnet-implementation-stack.md) and [the database decision](adr/0012-postgresql-service-data.md).
+
+## Monorepo layout
+
+`apps/` contains the three backend applications and the desktop application as siblings.
+Application project names use PascalCase: `AuthService`, `CatalogService`, `FileService`, and `Desktop`.
+Each application has a `.slnx` solution file beside `src/` and `tests/` directories.
+Application projects live under `src/`; test projects will live under `tests/`.
+`infra/` contains environment startup configuration and infrastructure setup files.
+The existing `docs/` directory contains requirements, design decisions, and developer documentation.
+
+Repository-root build settings use `global.json` for SDK selection, `Directory.Build.props` for shared build properties, and `Directory.Packages.props` for NuGet versions.
+
+| Application project | Existing microservice responsibility |
+| --- | --- |
+| AuthService | Accounts: Accounts, Profiles, credentials, assigned roles, and sessions. |
+| CatalogService | Catalog: products, dishes, ingredient lists, recipes, tags, nutrition, and dish-photo associations. |
+| FileService | Photos: photo files, technical metadata, storage, serving, and permanent removal. |
+| Desktop | WPF client for NomNom users. |
+
+Project names preserve the [confirmed microservice responsibilities](adr/0007-initial-microservice-ownership.md).
+`AuthService` includes all Accounts responsibilities, and `FileService` initially serves the existing photo requirements.
+
+## Initial scaffold scope
+
+The owner requested application entry points without future product functionality.
+The desktop scaffold includes its entry point and an empty window.
+The backend scaffold includes basic health checks and startup with the database.
+Service settings use environment variables, and passwords and tokens stay outside Git.
+
+## Backend structure
+
+Each microservice has its own solution and five Clean Architecture projects.
+The CatalogService projects establish the naming pattern for all three microservices:
+
+| Project | Responsibility |
+| --- | --- |
+| CatalogService.Domain | Domain layer. |
+| CatalogService.Core | Business logic layer. |
+| CatalogService.Infrastructure.Postgres | PostgreSQL infrastructure. |
+| CatalogService.Web | ASP.NET Core Web API and application entry point. |
+| CatalogService.Contracts | DTOs and, in future, typed HTTP clients for synchronous microservice communication. |
+
+AuthService and FileService use the same suffixes with their respective application names.
+Domain contains the domain model and its validity rules; Core coordinates business use cases through that model and external-dependency interfaces.
+
+| Project suffix | Allowed references within its microservice |
+| --- | --- |
+| Domain | None. |
+| Core | Domain. |
+| Infrastructure.Postgres | Core and Domain. |
+| Web | Core, Infrastructure.Postgres, and Contracts. |
+| Contracts | None. |
+
+Web maps transport DTOs to use-case inputs and composes application dependencies.
+Other applications may reference a microservice's Contracts project rather than its internal layers.
+Web uses Minimal API with endpoints grouped by functionality under `Web/Endpoints/`.
+Each endpoint group provides its own registration method, called through application setup from `Program.cs`.
+The initial Web scaffold registers health checks; product endpoints appear with their corresponding functionality.
+See [the backend project decision](adr/0013-clean-architecture-service-projects.md).
+
+## Desktop structure
+
+Desktop uses the Model–View–ViewModel (MVVM) pattern.
+Its project uses the owner-selected `LibreWPF.Sdk/0.1.0-preview.69` to support execution on macOS while retaining WPF.
+The published SDK example keeps `TargetFramework` as `net10.0-windows`, `UseWPF` enabled, and `OutputType` as `WinExe`.
+The [published SDK documentation](https://www.nuget.org/packages/LibreWPF.Sdk/) describes the portable runtime and default renderer.
+The scaffold uses the default `ManagedPortable` renderer.
+The pinned SDK's macOS build targets invoke a C compiler (`cc`) for their compatibility library; macOS setup instructions must include this prerequisite.
+Its injected package references use `VersionOverride` when central package management is enabled, so `CentralPackageVersionOverrideEnabled` must remain enabled.
+SDK-injected dependency versions follow the pinned SDK rather than central package-version entries.
+These details were checked against the [published version's package archive](https://api.nuget.org/v3-flatcontainer/librewpf.sdk/0.1.0-preview.69/librewpf.sdk.0.1.0-preview.69.nupkg).
+See [the desktop portability decision](adr/0015-librewpf-desktop-on-macos.md).
+The initial scaffold still contains only the application entry point and an empty window.
+The scaffold has one Desktop project; ViewModels and an MVVM library are deferred until the first UI behavior requires them.
+
+## Local environment
+
+Docker Compose runs the backend and its associated infrastructure.
+The desktop application is installed separately on a user's computer.
+The local PostgreSQL 18 server runs in one Docker container with a persistent Docker volume.
+Each microservice has an isolated database with access controlled through database roles or users.
+Each microservice uses one database login role shared by its application and migration containers.
+That role can change its own database schema and read and write its own application data, without access to other microservices' databases.
+It has no superuser, role-creation, or database-creation privileges.
+PostgreSQL administration credentials are reserved for infrastructure initialization.
+The initial environment contains the backend and PostgreSQL; the broker and photo-file storage will be added later.
+This staging preserves the [required broker for photo notifications](adr/0010-photo-removal-notifications.md).
+
+Backend APIs publish to `127.0.0.1` by default: AuthService on port 5101, CatalogService on 5102, and FileService on 5103.
+Bind addresses and host ports are configurable through environment variables.
+PostgreSQL is reachable inside the Docker network without a published host port by default.
+
+## Database migrations
+
+EF Core migrations manage database schema changes.
+Each microservice's Dockerfile builds separate images for its application and migration execution.
+Docker Compose runs application containers and separate migration containers.
+Additional images and containers may be introduced when required.
+Infrastructure scripts create PostgreSQL databases and roles separately from EF Core schema migrations.
+Each Infrastructure.Postgres project contains its DbContext, entity configurations, and migrations.
+Each microservice's Dockerfile produces an EF Core migration bundle for the migration image.
+The initial scaffold includes an empty DbContext and an initial migration without domain tables, establishing EF Core migration history.
+
+Migration containers wait for PostgreSQL availability.
+Each application waits for its own migration container to exit successfully before starting.
+A failed migration prevents that application from starting; other microservices retain independent startup dependencies.
+Database data survives ordinary container stop and start operations.
+Subsequent migration runs use the existing EF Core migration history.
+See [the migration execution decision](adr/0014-separate-migration-containers.md).
+
+## Health checks
+
+Each backend application exposes `/health/live` and `/health/ready`.
+Liveness checks whether the application can respond independently of PostgreSQL availability.
+Readiness connects to the application's own database using its runtime credentials and executes `SELECT 1`.
+Database failure makes readiness return HTTP 503 while liveness continues returning HTTP 200.
+After database recovery, the next successful readiness check returns HTTP 200.
+Health checks do not depend on the deferred broker or photo-file storage.
+Docker checks application containers through `/health/ready` and PostgreSQL through `pg_isready`.
+Initial Docker health-check settings are a 10-second interval, 5-second timeout, 3 failed checks, and a 30-second startup grace period.
+
+## Local configuration
+
+A local `.env` file at the repository root stays outside Git; the root `.env.example` is tracked in Git.
+The template contains variable names, safe settings, and empty secret values.
+Each container receives only the environment variables it needs.
+Missing required settings prevent startup with an error identifying the variable without exposing its value.
+The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, and `POSTGRES_` prefixes.
+Compose maps per-microservice values to common application configuration names, such as `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password`.
+
+PostgreSQL initialization scripts run only against an empty data volume.
+Subsequent startup preserves existing databases and roles without automatically changing their credentials.
+Editing `.env` does not change PostgreSQL passwords already stored in an existing volume.
+Credential changes require a separate explicit operation, to be documented in the implementation's operator instructions.
+
+## Scaffold acceptance checks
+
+- Build all three backend solutions.
+- Start against an empty data volume, create isolated databases, and apply initial migrations.
+- Verify that each microservice role cannot connect to another microservice's database.
+- Restart without losing data or EF Core migration history.
+- Verify that migration failure prevents its corresponding application from starting.
+- Stop PostgreSQL and verify HTTP 503 from readiness while liveness remains HTTP 200.
+- Restore PostgreSQL and verify readiness returns HTTP 200.
+- Omit a required setting and verify a clear error without secret values.
+- Build and run Desktop with an empty window on macOS and Windows.
+
+These are acceptance criteria for the implementation; the design discussion has not executed these checks.
+
+## Specification publication
+
+At the owner's request, the discussion was synthesized into [implementation specification #29](https://github.com/godlevsk1y/nomnom/issues/29), labelled `ready-for-agent`.
+The owner confirmed the acceptance boundaries and criteria during the discussion, including macOS Desktop execution through LibreWPF.
+The discussion prepared documentation and published the specification; application scaffolding, builds, and runtime checks have not started.
