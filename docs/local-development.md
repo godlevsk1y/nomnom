@@ -27,6 +27,50 @@ Application projects can override these defaults, including Desktop's `net10.0-w
 It enables package version overrides for the future `LibreWPF.Sdk/0.1.0-preview.69` Desktop project.
 SDK-injected versions remain controlled by that SDK pin.
 
+## NuGet packages
+
+The root `NuGet.Config` applies to all applications beneath this repository.
+It defines nuget.org and the `godlevsk1y` GitHub Packages feed.
+Package source mapping sends `Godleback.Shared.*` exclusively to GitHub Packages and other packages to nuget.org.
+The shared libraries currently include `Godleback.Shared.Core`, `Godleback.Shared.Framework`, and `Godleback.Shared.Kernel`.
+Their source repository is [godleback-shared](https://github.com/godlevsk1y/godleback-shared).
+
+Create a GitHub personal access token (classic) with `read:packages`.
+The token's account must have read access to the required packages.
+GitHub requires authentication even for public NuGet packages.
+Fine-grained tokens do not support this registry.
+
+In Bash or Zsh, enter the token at the hidden prompt.
+Replace `godlevsk1y` with your GitHub username if you use another account.
+
+```sh
+printf 'GitHub Packages token: '
+read -r -s GITHUB_PACKAGES_TOKEN
+printf '\n'
+export NuGetPackageSourceCredentials_github="Username=godlevsk1y;Password=${GITHUB_PACKAGES_TOKEN};ValidAuthenticationTypes=Basic"
+unset GITHUB_PACKAGES_TOKEN
+```
+
+NuGet reads `NuGetPackageSourceCredentials_github` because its suffix matches the source key `github`.
+The token stays in the current shell's environment and its child processes.
+Repeat this setup in each new shell, or inject the variable through your secret manager.
+Launch your IDE from that shell if it needs the same credentials.
+The Compose `.env` file does not configure NuGet credentials.
+Keep tokens out of tracked files and shell command history.
+
+Inspect the configured sources.
+
+```sh
+dotnet nuget list source
+```
+
+When application solutions exist, restore the required solution with `dotnet restore apps/<Application>/<Application>.slnx`.
+Keep shared-library versions in `Directory.Packages.props` when adding package references.
+If shared-library restore returns HTTP 401 or 403, check the token's expiration, `read:packages` scope, and package access.
+
+For future GitHub Actions workflows, grant `packages: read` and pass credentials through `NuGetPackageSourceCredentials_github`.
+Use `GITHUB_TOKEN` only after granting the NomNom repository read access in each package's Actions settings.
+
 ## Repository conventions
 
 | Path | Convention |
@@ -210,3 +254,6 @@ Do not treat unexecuted checks as successful.
 - [Compose environment syntax and precedence](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
 - [.NET SDK selection](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
 - [NuGet central package management and overrides](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
+- [GitHub Packages NuGet registry and authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
+- [NuGet package source mapping](https://learn.microsoft.com/en-us/nuget/consume-packages/package-source-mapping)
+- [NuGet credentials through environment variables](https://learn.microsoft.com/en-us/nuget/consume-packages/consuming-packages-authenticated-feeds#credentials-in-environment-variables)
