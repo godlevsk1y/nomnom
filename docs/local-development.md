@@ -2,6 +2,8 @@
 
 The local environment provides shared .NET settings and PostgreSQL initialization.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
+The [CatalogService instructions](../apps/CatalogService/README.md) cover application startup, logging, and health checks.
+CatalogService currently has an empty DbContext without migration classes, as requested by the owner.
 
 ## Prerequisites
 
