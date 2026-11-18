@@ -32,6 +32,27 @@ Repository-root build settings use `global.json` for SDK selection, `Directory.B
 Project names preserve the [confirmed microservice responsibilities](adr/0007-initial-microservice-ownership.md).
 `AuthService` includes all Accounts responsibilities, and `FileService` initially serves the existing photo requirements.
 
+## Shared libraries
+
+Prefer the owner's [godleback-shared libraries](https://github.com/godlevsk1y/godleback-shared) when they solve a project task.
+Select packages separately for each task and architectural layer across the backend and Desktop.
+The owner distributes these libraries as private NuGet packages through GitHub Packages.
+
+Domain may reference `Godleback.Shared.Kernel` directly for shared error and result types.
+Core may reference `Godleback.Shared.Core` when its abstractions support the use case.
+Domain rules remain within their owning microservice.
+These package references preserve the existing restrictions on references between application projects.
+
+Use `Godleback.Shared.Framework` only on the backend while it depends on ASP.NET Core.
+If Desktop needs its HTTP helpers, consider a separate client package in godleback-shared before using those helpers.
+
+Pin exact package versions centrally in `Directory.Packages.props`.
+Update versions through separate changes and verify the affected applications.
+The godleback-shared author owns library fixes; those fixes are outside NomNom's responsibility.
+
+This discussion establishes usage rules; dependency changes belong to a separate implementation step.
+That step selects packages for concrete tasks and verifies compatibility and private package access.
+
 ## Initial scaffold scope
 
 The owner requested application entry points without future product functionality.
