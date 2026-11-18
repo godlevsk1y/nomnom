@@ -210,3 +210,51 @@ Do not treat unexecuted checks as successful.
 - [Compose environment syntax and precedence](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
 - [.NET SDK selection](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json)
 - [NuGet central package management and overrides](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
+
+## CatalogService
+
+Build the independent solution.
+
+```sh
+dotnet build apps/CatalogService/CatalogService.slnx
+```
+
+Start CatalogService with its database and migration dependencies.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait catalog
+docker compose -p nomnom --env-file .env -f infra/compose.yaml logs catalog-migrate
+curl --fail http://127.0.0.1:5102/health/live
+curl --fail http://127.0.0.1:5102/health/ready
+```
+
+Compose waits for PostgreSQL health, runs the Catalog migration bundle, then starts CatalogService.
+The baseline creates only EF Core migration history.
+Repeated migration execution preserves that history.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml run --rm catalog-migrate
+```
+
+The Dockerfile provides separate runtime and migration targets.
+Both containers receive only Catalog database settings.
+The runtime validates all four settings before serving requests.
+The migration bundle validates the same settings through its context factory.
+Neither container receives administrator credentials.
+
+Catalog publishes at `CATALOG_API_HOST:CATALOG_API_PORT`, defaulting to `127.0.0.1:5102`.
+Liveness reports application availability.
+Readiness runs `SELECT 1` with runtime credentials.
+Database failures return 503 without provider exception details.
+Readiness recovers after database availability returns.
+Docker checks readiness every 10 seconds with a 5-second timeout, three retries, and a 30-second startup grace.
+
+Run Catalog acceptance separately from infrastructure acceptance.
+
+```sh
+python3 -m unittest discover -s apps/CatalogService/tests -v
+python3 -m unittest discover -s infra/tests -v
+```
+
+Catalog acceptance builds images and uses an isolated volume, random credentials, and an automatically assigned loopback port.
+It checks baseline history, repeated migrations, startup ordering, HTTP health, database outage, recovery, and log secrecy.

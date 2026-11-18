@@ -25,5 +25,37 @@ services:
       retries: 3
       start_period: 30s
 
+  catalog-migrate:
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: migration
+    environment: &catalog-database
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  catalog:
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: runtime
+    environment: *catalog-database
+    ports:
+      - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
 volumes:
   postgres_data:

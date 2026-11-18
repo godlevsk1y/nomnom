@@ -124,7 +124,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
         cls.deployment = ComposeEnvironment()
         cls.addClassCleanup(cls.deployment.close)
         cls.addClassCleanup(cls.cleanup_deployment)
-        result = cls.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120")
+        result = cls.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120", "postgres")
         if result.returncode:
             raise AssertionError("Isolated PostgreSQL startup failed: " + result.stderr)
 
@@ -211,7 +211,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
 
         result = self.deployment.compose("restart", "postgres")
         self.assertEqual(result.returncode, 0, result.stderr)
-        result = self.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120")
+        result = self.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120", "postgres")
         self.assertEqual(result.returncode, 0, result.stderr)
         for service in SERVICES:
             self.assert_sql(service, "SELECT message FROM public.acceptance_sentinel;", "retained across restarts")
@@ -226,7 +226,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
             changed[f"{service}_DB_NAME"] += "_changed"
             changed[f"{service}_DB_USER"] += "_changed"
         result = self.deployment.compose(
-            "up", "-d", "--wait", "--wait-timeout", "120", values=changed,
+            "up", "-d", "--wait", "--wait-timeout", "120", "postgres", values=changed,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         for service in SERVICES:
