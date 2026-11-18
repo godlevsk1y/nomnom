@@ -37,7 +37,7 @@ SDK-injected versions remain controlled by that SDK pin.
 | `apps/<Application>/src/` | Production projects with PascalCase names. |
 | `apps/<Application>/tests/` | Application test projects. |
 | `infra/` | Compose configuration and database initialization. |
-| `infra/tests/` | Executable infrastructure and shared-toolchain acceptance checks. |
+| `infra/tests/` | Executable PostgreSQL infrastructure acceptance checks. |
 | `docs/` | Requirements, architecture decisions, and developer instructions. |
 
 The [foundation conventions](development-foundation.md) define the five backend projects and their permitted references.
@@ -182,7 +182,6 @@ Run one test file during development.
 
 ```sh
 python3 -m unittest discover -s infra/tests -p test_postgres.py -v
-python3 -m unittest discover -s infra/tests -p test_toolchain.py -v
 ```
 
 Run the complete available suite.
@@ -198,8 +197,6 @@ They do not use the developer's `.env` or `nomnom_postgres_data` volume.
 Checks cover Compose validation, missing settings, schema operations, role restrictions, all six forbidden connections, and incorrect passwords.
 Restart and container recreation checks preserve test-owned sentinel data and stored credentials despite changed environment settings.
 Sentinel tables exist only inside acceptance volumes.
-The toolchain check builds a temporary library using central package versions and an explicit package override.
-It removes the library afterward; no application project is added.
 
 If execution is interrupted, inspect the remaining resources with the `nomnom-acceptance-` prefix.
 Remove only the interrupted test project's resources after confirming its project name.

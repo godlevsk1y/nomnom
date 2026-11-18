@@ -16,14 +16,15 @@ The implementation covers repository preparation and PostgreSQL initialization f
 
 ## Local results
 
-`python3 -m unittest discover -s infra/tests -v` passed all six tests in 24.300 seconds.
-Individual PostgreSQL and toolchain test files also passed during implementation.
+The current suite contains five PostgreSQL acceptance tests in `infra/tests/test_postgres.py`.
+After removing the toolchain test, `python3 -m unittest discover -s infra/tests -v` passed all five tests in 22.924 seconds.
+The initial implementation also passed a temporary .NET compilation check, which is no longer retained as an automated test.
 
 | Check | Actual result |
 | --- | --- |
-| Shared SDK and C# compilation | Temporary library built with .NET 10, zero warnings, and zero errors. |
-| Central NuGet versions | EF Core and the PostgreSQL provider restored without project-level versions. |
-| Package overrides | An explicit `VersionOverride` restored and compiled with central management enabled. |
+| Initial shared SDK and C# compilation | Temporary library built with .NET 10, zero warnings, and zero errors. |
+| Initial central NuGet versions | EF Core and the PostgreSQL provider restored without project-level versions. |
+| Initial package overrides | An explicit `VersionOverride` restored and compiled with central management enabled. |
 | Compose configuration | PostgreSQL 18, persistent storage, no published database port, and required health parameters passed. |
 | Required settings | Every missing or empty initialization value caused a named error without revealing passwords. |
 | Empty-volume initialization | Three databases and distinct login roles started successfully without product tables. |
@@ -47,7 +48,8 @@ No developer database volume was used.
 CI was not run, and no remote publication occurred during these checks.
 No persistent developer deployment was configured.
 Application builds, EF Core migration containers, and Desktop execution belong to later tickets.
-The package-override check exercises NuGet compatibility; it does not claim LibreWPF runtime acceptance.
+Initial package-override verification exercised NuGet compatibility; it did not establish LibreWPF runtime acceptance.
+The retained suite checks PostgreSQL infrastructure; it does not compile .NET projects.
 
 ## Standards
 
