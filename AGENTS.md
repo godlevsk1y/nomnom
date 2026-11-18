@@ -3,6 +3,14 @@ NomNom is a culinary catalog of dishes, ingredients, photos, and recipes.
 - Before changing product behavior, read the [customer requirements](requirements.md) and [first-version requirements](docs/first-version.md).
 - When a task matches a skill in [.agents/skills/](.agents/skills/), read its `SKILL.md` before acting.
 
+## GitHub Restrictions
+
+- NEVER merge Pull Requests into `main`.
+- NEVER push directly to `main`.
+- You may create branches, push commits, and open PRs.
+- All merges into `main` must be performed manually by the user.
+- Do not execute `gh pr merge` or equivalent merge operations.
+
 ## Agent skills
 
 ### Issue tracker
