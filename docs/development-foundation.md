@@ -138,9 +138,10 @@ Each microservice's Dockerfile builds separate images for its application and mi
 Docker Compose runs application containers and separate migration containers.
 Additional images and containers may be introduced when required.
 Infrastructure scripts create PostgreSQL databases and roles separately from EF Core schema migrations.
-Each Infrastructure.Postgres project contains its DbContext, entity configurations, and migrations.
+Each Infrastructure.Postgres project owns its DbContext, entity configurations, and migrations when needed.
 Each microservice's Dockerfile produces an EF Core migration bundle for the migration image.
-The initial scaffold includes an empty DbContext and an initial migration without domain tables, establishing EF Core migration history.
+CatalogService and FileService start with empty DbContexts without migration classes or entity configurations, as clarified in issues #32 and #34.
+Their bundles apply no schema migrations and require no baseline migration records; EF Core may create an empty history table.
 
 Migration containers wait for PostgreSQL availability.
 Each application waits for its own migration container to exit successfully before starting.
@@ -152,10 +153,11 @@ See [the migration execution decision](adr/0014-separate-migration-containers.md
 ## Health checks
 
 Each backend application exposes `/health/live` and `/health/ready`.
-Liveness checks whether the application can respond independently of PostgreSQL availability.
+Liveness checks whether the application can respond independently of PostgreSQL and Seq availability.
 Readiness connects to the application's own database using its runtime credentials and executes `SELECT 1`.
-Database failure makes readiness return HTTP 503 while liveness continues returning HTTP 200.
-After database recovery, the next successful readiness check returns HTTP 200.
+Readiness also requests the shared Seq `/health` endpoint.
+Failure of either dependency makes readiness return HTTP 503 while liveness continues returning HTTP 200.
+After both dependencies recover, the next successful readiness check returns HTTP 200 without restarting Web.
 Health checks do not depend on the deferred broker or photo-file storage.
 Docker checks application containers through `/health/ready` and PostgreSQL through `pg_isready`.
 Initial Docker health-check settings are a 10-second interval, 5-second timeout, 3 failed checks, and a 30-second startup grace period.

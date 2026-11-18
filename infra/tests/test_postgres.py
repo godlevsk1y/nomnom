@@ -56,6 +56,7 @@ class ComposeEnvironment:
         *arguments: str,
         values: Optional[Mapping[str, str]] = None,
         input_text: Optional[str] = None,
+        timeout: int = 180,
     ) -> subprocess.CompletedProcess[str]:
         env_file = Path(self.directory.name) / "acceptance.env"
         # Compose single quotes preserve dollars; escape embedded quotes.
@@ -69,7 +70,7 @@ class ComposeEnvironment:
              "--env-file", str(env_file), "-f", str(ROOT / "infra/compose.yaml"),
              *arguments],
             cwd=ROOT, env=self.environment, capture_output=True, text=True,
-            timeout=180, input=input_text,
+            timeout=timeout, input=input_text,
         )
 
     def close(self) -> None:

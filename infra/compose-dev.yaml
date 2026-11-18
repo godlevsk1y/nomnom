@@ -27,7 +27,7 @@ services:
 
   seq:
     image: datalust/seq:2026.1
-    profiles: [auth, catalog]
+    profiles: [auth, catalog, file]
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
@@ -133,6 +133,57 @@ services:
         condition: service_started
     ports:
       - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  file-migrations:
+    profiles: [file]
+    build:
+      context: ..
+      dockerfile: apps/FileService/Dockerfile
+      target: migrator
+      secrets:
+        - github_nuget_credentials
+    environment:
+      Database__Host: postgres
+      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
+      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
+      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  file:
+    profiles: [file]
+    init: true
+    build:
+      context: ..
+      dockerfile: apps/FileService/Dockerfile
+      target: final
+      secrets:
+        - github_nuget_credentials
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Development
+      Database__Host: postgres
+      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
+      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
+      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      file-migrations:
+        condition: service_completed_successfully
+      seq:
+        condition: service_started
+    ports:
+      - "${FILE_API_HOST:-127.0.0.1}:${FILE_API_PORT:-5103}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
       interval: 10s

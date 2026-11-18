@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FileService.Domain/FileService.Domain.csproj" />
+    <Project Path="src/FileService.Core/FileService.Core.csproj" />
+    <Project Path="src/FileService.Infrastructure.Postgres/FileService.Infrastructure.Postgres.csproj" />
+    <Project Path="src/FileService.Web/FileService.Web.csproj" />
+    <Project Path="src/FileService.Contracts/FileService.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+</Solution>
