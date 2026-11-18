@@ -132,7 +132,56 @@ All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
 The API settings configure host addresses and ports for backend applications.
 Application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
+The application code does not consume those `Database__*` settings; configure the named connection strings described below.
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
+
+## Backend connection strings
+
+All three PostgreSQL registrations read named connection strings and pass them directly to `NpgsqlDataSourceBuilder`.
+They do not construct connection strings from `Database__*` settings or validate individual database fields.
+Missing or empty connection strings have no application fallback.
+
+| Service | Environment variable | Compose containers |
+| --- | --- | --- |
+| AuthService | `ConnectionStrings__AuthServiceDbContext` | `auth`, `auth-migrations` |
+| CatalogService | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
+| FileService | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
+
+The checked-in Compose files supply `Database__*` settings but do not pass these connection strings.
+Backend startup therefore requires a local Compose override that supplies the connection string to both containers.
+Exporting a variable in the host shell alone does not pass it into a container.
+Compose configuration validation does not detect this application configuration gap.
+
+For FileService, supply `ConnectionStrings__FileServiceDbContext` through your secret manager or shell environment.
+Use `Host=postgres`, the configured `FILE_DB_NAME`, `FILE_DB_USER`, and the database's current password in the connection string.
+Use Npgsql connection-string quoting for values containing semicolons or quotation marks.
+
+Create a local override outside the repository:
+
+```sh
+cat > /tmp/nomnom-file-connection.yaml <<'YAML'
+services:
+  file:
+    environment:
+      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}
+  file-migrations:
+    environment:
+      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}
+YAML
+export BACKEND_COMPOSE_OVERRIDE=/tmp/nomnom-file-connection.yaml
+: "${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}"
+export ConnectionStrings__FileServiceDbContext
+```
+
+The override references the secret without storing its value in the YAML file.
+For AuthService or CatalogService, replace both container names and the connection-string variable with the matching table entries.
+Set `BACKEND_COMPOSE_OVERRIDE` to the matching override path.
+When enabling multiple backends, include each backend's two containers and connection-string variable in the override.
+Include the override with `-f "$BACKEND_COMPOSE_OVERRIDE"` after the base Compose file in each backend command.
+The same override works with `infra/compose.yaml` and `infra/compose-dev.yaml`.
+
+For execution outside Docker, supply the named connection string with a host address reachable from the application.
+The checked-in Compose files do not publish PostgreSQL to the host.
 
 ## Start and inspect
 
@@ -168,7 +217,7 @@ Each database revokes all database privileges from `PUBLIC`, which means all Pos
 Only its owner and the administrator can connect initially.
 The owner controls schema creation, including the default `public` schema through PostgreSQL's `pg_database_owner` role.
 Microservice roles have no superuser, role-creation, database-creation, replication, or row-security-bypass privileges.
-Each role will serve both its application and its migration container.
+Each role serves both its application and its migration container when their connection strings use that role.
 
 ## Shared logging
 

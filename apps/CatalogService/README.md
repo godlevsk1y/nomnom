@@ -17,26 +17,29 @@ dotnet build apps/CatalogService/CatalogService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
+Configure the [backend connection string override](../../docs/local-development.md#backend-connection-strings) for this service.
+The checked-in Compose files supply `Database__*` settings, but the application reads only its named connection string.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog config --quiet
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog up -d --build --wait --wait-timeout 180
 ```
 
 Alternatively, select `catalog` explicitly; Compose starts its dependencies automatically.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180 catalog
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog ps -a
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog logs catalog-migrations catalog
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" up -d --build --wait --wait-timeout 180 catalog
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog ps -a
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog logs catalog-migrations catalog
 ```
 
-Without the `catalog` profile or explicit service selection, Compose starts PostgreSQL only.
+Without any backend profile or explicit service selection, Compose starts PostgreSQL only.
 This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5102`; `CATALOG_API_HOST` and `CATALOG_API_PORT` override these values.
+
 Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
 `SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
 AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
@@ -45,15 +48,23 @@ PostgreSQL and Seq use persistent volumes.
 
 ## Configuration and startup order
 
-Compose maps `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` into `Database__Name`, `Database__User`, and `Database__Password`.
-`Database__Host` is `postgres` inside the Compose network.
-The application and bundle receive only the CatalogService database credentials.
-Missing database settings stop startup with an error naming the setting.
+The PostgreSQL registration reads `ConnectionStrings:CatalogServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
+Use `ConnectionStrings__CatalogServiceDbContext` for the equivalent environment variable.
+The code does not construct a connection string from `Database__Host`, `Database__Name`, `Database__User`, or `Database__Password`.
+It has no fallback for a missing or empty connection string and no application validation naming individual database settings.
+
+Compose passes `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` as `Database__*` settings, with `Database__Host=postgres`.
+These settings do not configure the current PostgreSQL registration.
+The local override must pass the named connection string to both `catalog` and `catalog-migrations`.
+Use only this service's database credentials in that string.
+Compose validates required `CATALOG_DB_*` values before container creation, but does not validate the application connection string.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
-For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
-Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
-Alternatively, provide `ConnectionStrings__CatalogServiceDbContext` instead of the four database settings.
+For execution outside Compose, supply `ConnectionStrings__CatalogServiceDbContext` through your secret manager or shell environment.
+Use a prepared PostgreSQL database reachable from the application host.
+The checked-in Compose files do not publish PostgreSQL to the host.
+Set `Seq__ServerUrl` to a reachable Seq address.
+Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `catalog-migrations` waits for healthy PostgreSQL; `catalog` waits for successful bundle completion.
@@ -68,7 +79,7 @@ Add real migrations only when a later task requires them.
 To execute the bundle again against the existing database:
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog run --rm catalog-migrations
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog run --rm catalog-migrations
 ```
 
 ## Health checks and logging
@@ -93,7 +104,7 @@ OpenAPI and Scalar are available only outside Production, as in the supplied app
 ## Stop
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog down
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile catalog down
 ```
 
 This command retains database and Seq volumes.

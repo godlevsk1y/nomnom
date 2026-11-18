@@ -17,26 +17,29 @@ dotnet build apps/FileService/FileService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
+Configure the [backend connection string override](../../docs/local-development.md#backend-connection-strings) for this service.
+The checked-in Compose files supply `Database__*` settings, but the application reads only its named connection string.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file config --quiet
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file up -d --build --wait --wait-timeout 180
 ```
 
 Alternatively, select `file` explicitly; Compose starts its dependencies automatically.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180 file
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file ps -a
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file logs file-migrations file
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" up -d --build --wait --wait-timeout 180 file
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file ps -a
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file logs file-migrations file
 ```
 
 Without any backend profile or explicit service selection, Compose starts PostgreSQL only.
 This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5103`; `FILE_API_HOST` and `FILE_API_PORT` override these values.
+
 Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
 `SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
 AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
@@ -45,32 +48,36 @@ PostgreSQL and Seq use persistent volumes.
 
 ## Configuration and startup order
 
-Compose maps `FILE_DB_NAME`, `FILE_DB_USER`, and `FILE_DB_PASSWORD` into `Database__Name`, `Database__User`, and `Database__Password`.
-`Database__Host` is `postgres` inside the Compose network.
-The application and bundle receive only the FileService database credentials.
-Missing database settings stop startup with an error naming the setting.
+The PostgreSQL registration reads `ConnectionStrings:FileServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
+Use `ConnectionStrings__FileServiceDbContext` for the equivalent environment variable.
+The code does not construct a connection string from `Database__Host`, `Database__Name`, `Database__User`, or `Database__Password`.
+It has no fallback for a missing or empty connection string and no application validation naming individual database settings.
+
+Compose passes `FILE_DB_NAME`, `FILE_DB_USER`, and `FILE_DB_PASSWORD` as `Database__*` settings, with `Database__Host=postgres`.
+These settings do not configure the current PostgreSQL registration.
+The local override must pass the named connection string to both `file` and `file-migrations`.
+Use only this service's database credentials in that string.
+Compose validates required `FILE_DB_*` values before container creation, but does not validate the application connection string.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
-For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
-Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
-Alternatively, provide `ConnectionStrings__FileServiceDbContext` instead of the four database settings.
-An empty connection string falls back to the four required database settings.
+For execution outside Compose, supply `ConnectionStrings__FileServiceDbContext` through your secret manager or shell environment.
+Use a prepared PostgreSQL database reachable from the application host.
+The checked-in Compose files do not publish PostgreSQL to the host.
+Set `Seq__ServerUrl` to a reachable Seq address.
+Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
-For standalone Development startup:
+For standalone Development startup, supply the connection string before running these commands:
 
 ```sh
-export Database__Host=localhost
-export Database__Name=nomnom_file
-export Database__User=nomnom_file
-# Supply Database__Password through your secret manager or shell environment.
+: "${ConnectionStrings__FileServiceDbContext:?Supply the FileService connection string}"
+export ConnectionStrings__FileServiceDbContext
 export Seq__ServerUrl=http://localhost:5341
 export Serilog__WriteTo__1__Args__serverUrl="$Seq__ServerUrl"
 dotnet run --project apps/FileService/src/FileService.Web
 ```
 
 The launch profile opens `http://localhost:5103/scalar/`.
-Standalone execution requires a prepared, reachable PostgreSQL database; Compose does not publish PostgreSQL to the host.
-Use `infra/compose-dev.yaml` instead of `infra/compose.yaml` for Compose Development startup with OpenAPI and Scalar enabled.
+For Compose Development startup, replace `infra/compose.yaml` with `infra/compose-dev.yaml` and retain the same local override.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `file-migrations` waits for healthy PostgreSQL; `file` waits for successful bundle completion.
@@ -85,7 +92,7 @@ Add real migrations only when a later task requires them.
 To execute the bundle again against the existing database:
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file run --rm file-migrations
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file run --rm file-migrations
 ```
 
 ## Health checks and logging
@@ -110,7 +117,7 @@ OpenAPI and Scalar are available only outside Production, as in the supplied app
 ## Stop
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile file down
+docker compose -p nomnom --env-file .env -f infra/compose.yaml -f "$BACKEND_COMPOSE_OVERRIDE" --profile file down
 ```
 
 This command retains database and Seq volumes.
