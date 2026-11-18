@@ -56,5 +56,21 @@ class CatalogAcceptance(unittest.TestCase):
         result = deployment.compose("up", "-d", "--wait", "postgres")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(status("ready"), 200)
+        self.assertEqual(sql(history), "1")
         logs = deployment.compose("logs", "catalog", "catalog-migrate")
         assert_no_passwords(self, deployment.values, logs.stdout + logs.stderr)
+
+        for service in ("catalog", "catalog-migrate"):
+            for setting in ("Host", "Name", "User", "Password"):
+                result = deployment.compose("run", "--rm", "--no-deps", "--env",
+                    "Database__" + setting + "=", service)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Database:" + setting, result.stdout + result.stderr)
+                assert_no_passwords(self, deployment.values, result.stdout + result.stderr)
+        deployment.compose("rm", "--stop", "--force", "catalog", "catalog-migrate")
+        incorrect = deployment.values.copy()
+        incorrect["CATALOG_DB_PASSWORD"] = "deliberately-incorrect"
+        result = deployment.compose("up", "-d", "--wait", "catalog", values=incorrect)
+        self.assertNotEqual(result.returncode, 0)
+        running = deployment.compose("ps", "--status", "running", "--services").stdout.split()
+        self.assertNotIn("catalog", running)

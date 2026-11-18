@@ -1,5 +1,5 @@
 using CatalogService.Infrastructure.Postgres;
-using CatalogService.Web;
+using CatalogService.Web.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCatalogDatabase(builder.Configuration);

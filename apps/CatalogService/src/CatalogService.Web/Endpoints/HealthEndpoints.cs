@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace CatalogService.Web;
+namespace CatalogService.Web.Endpoints;
 
 public static class HealthEndpoints
 {
