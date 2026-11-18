@@ -1,8 +1,7 @@
 # Local development
 
-This foundation implements [issue #31](https://github.com/godlevsk1y/nomnom/issues/31), part of [specification #29](https://github.com/godlevsk1y/nomnom/issues/29).
-It provides shared .NET settings and PostgreSQL initialization before application projects exist.
-It creates no product tables or EF Core migrations.
+The local environment provides shared .NET settings and PostgreSQL initialization.
+Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
 
 ## Prerequisites
 
@@ -43,7 +42,6 @@ SDK-injected versions remain controlled by that SDK pin.
 The [foundation conventions](development-foundation.md) define the five backend projects and their permitted references.
 AuthService retains Accounts responsibilities; FileService retains Photos responsibilities.
 Desktop runs separately from Compose and follows MVVM.
-Application projects, migration containers, and Desktop execution belong to later tickets.
 
 ## Initial setup
 
@@ -84,7 +82,7 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 
 All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
-The API settings reserve configurable host addresses and ports; this ticket publishes no APIs.
+The API settings reserve configurable host addresses and ports for backend applications.
 Future application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
 
