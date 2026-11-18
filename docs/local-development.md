@@ -1,6 +1,6 @@
 # Local development
 
-The local environment provides shared .NET settings and PostgreSQL initialization.
+The local environment provides shared .NET settings, PostgreSQL initialization, and CatalogService.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
 
 ## Prerequisites
@@ -77,7 +77,7 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | CatalogService database and its login credentials. |
 | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | FileService database and its login credentials. |
 | `AUTH_API_HOST`, `AUTH_API_PORT` | Reserved publication settings: `127.0.0.1:5101`. |
-| `CATALOG_API_HOST`, `CATALOG_API_PORT` | Reserved publication settings: `127.0.0.1:5102`. |
+| `CATALOG_API_HOST`, `CATALOG_API_PORT` | Catalog publication settings: `127.0.0.1:5102`. |
 | `FILE_API_HOST`, `FILE_API_PORT` | Reserved publication settings: `127.0.0.1:5103`. |
 
 All database initialization settings are required and must be nonempty.
@@ -97,7 +97,7 @@ docker compose -p nomnom --env-file .env -f infra/compose.yaml config --quiet
 Start PostgreSQL and wait for its health check.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --wait --wait-timeout 120
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --wait --wait-timeout 120 postgres
 ```
 
 Inspect status and initialization logs.
