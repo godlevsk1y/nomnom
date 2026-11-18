@@ -7,4 +7,5 @@ Production projects belong in `src/`; application test projects belong in `tests
 Follow the [foundation conventions](../docs/development-foundation.md) for project names, references, service ownership, and Desktop settings.
 The [CatalogService scaffold](CatalogService/README.md) establishes the backend pattern.
 The [AuthService scaffold](AuthService/README.md) follows that pattern with its own database and migration bundle.
-FileService and Desktop follow in separate tickets.
+The [FileService foundation](FileService/README.md) follows that pattern for Photos.
+Desktop follows in a separate ticket.

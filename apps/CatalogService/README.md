@@ -17,6 +17,9 @@ dotnet build apps/CatalogService/CatalogService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
+Configure `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` in `.env`.
+Compose assembles the connection string for both the application and its migration container.
+See the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings) for details.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
@@ -34,9 +37,10 @@ docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog
 docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog logs catalog-migrations catalog
 ```
 
-Without the `catalog` profile or explicit service selection, Compose starts PostgreSQL only.
+Without any backend profile or explicit service selection, Compose starts PostgreSQL only.
 This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5102`; `CATALOG_API_HOST` and `CATALOG_API_PORT` override these values.
+
 Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
 `SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
 AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
@@ -45,15 +49,23 @@ PostgreSQL and Seq use persistent volumes.
 
 ## Configuration and startup order
 
-Compose maps `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` into `Database__Name`, `Database__User`, and `Database__Password`.
-`Database__Host` is `postgres` inside the Compose network.
-The application and bundle receive only the CatalogService database credentials.
-Missing database settings stop startup with an error naming the setting.
+The PostgreSQL registration reads `ConnectionStrings:CatalogServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
+The Compose entrypoint creates the equivalent `ConnectionStrings__CatalogServiceDbContext` environment variable before starting the application or bundle.
+It uses `Host=postgres`, `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD`.
+No complete connection string is required in `.env`.
+
+Compose maps these values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password` inside the container.
+The entrypoint quotes the password for Npgsql and doubles embedded double quotes, preserving delimiters, dollar signs, whitespace, and newlines.
+It then replaces the shell with the original application or bundle command through `exec`.
+The application itself reads the assembled connection string and does not combine individual database settings.
+Compose rejects missing or empty required database settings before container creation.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
-For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
-Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
-Alternatively, provide `ConnectionStrings__CatalogServiceDbContext` instead of the four database settings.
+For execution outside Compose, supply `ConnectionStrings__CatalogServiceDbContext` through your secret manager or shell environment.
+Use a prepared PostgreSQL database reachable from the application host.
+The checked-in Compose files do not publish PostgreSQL to the host.
+Set `Seq__ServerUrl` to a reachable Seq address.
+Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `catalog-migrations` waits for healthy PostgreSQL; `catalog` waits for successful bundle completion.

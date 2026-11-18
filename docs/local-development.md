@@ -3,7 +3,8 @@
 The local environment provides shared .NET settings, PostgreSQL initialization, and a shared Seq service.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
 The [AuthService instructions](../apps/AuthService/README.md) and [CatalogService instructions](../apps/CatalogService/README.md) cover startup, logging, and health checks.
-Both services currently have empty DbContexts without migration classes, as requested by the owner.
+The [FileService instructions](../apps/FileService/README.md) cover equivalent startup for Photos through the `file` profile.
+All three services currently have empty DbContexts without migration classes, as requested by the owner.
 
 ## Prerequisites
 
@@ -99,6 +100,7 @@ chmod 600 .env
 ```
 
 Set four distinct passwords in `.env`: `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, and `FILE_DB_PASSWORD`.
+Compose assembles backend connection strings from the database settings below.
 The tracked template intentionally leaves passwords empty.
 Git ignores `.env` and other local `.env.*` files, except `.env.example`.
 
@@ -124,14 +126,46 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | FileService database and its login credentials. |
 | `AUTH_API_HOST`, `AUTH_API_PORT` | AuthService publication settings: `127.0.0.1:5101`. |
 | `CATALOG_API_HOST`, `CATALOG_API_PORT` | CatalogService publication settings: `127.0.0.1:5102`. |
-| `FILE_API_HOST`, `FILE_API_PORT` | Reserved publication settings: `127.0.0.1:5103`. |
+| `FILE_API_HOST`, `FILE_API_PORT` | FileService publication settings: `127.0.0.1:5103`. |
 | `SEQ_HOST`, `SEQ_PORT` | Shared Seq UI and HTTP ingestion endpoint: `127.0.0.1:5341`. |
 
 All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
 The API settings configure host addresses and ports for backend applications.
-Application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
+Application and migration containers receive only their microservice's database settings.
+Their Compose entrypoint assembles the named connection string before starting the process.
+PostgreSQL receives the initialization settings for all three databases.
+
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
+
+## Backend connection strings
+
+Compose assembles each backend connection string from its `*_DB_NAME`, `*_DB_USER`, and `*_DB_PASSWORD` settings.
+The database host is `postgres` inside the Compose network.
+The same settings initialize PostgreSQL and configure the corresponding application and migration container.
+No complete connection string or local Compose override is required.
+
+| Service | Settings in `.env` | Generated runtime variable | Compose containers |
+| --- | --- | --- | --- |
+| AuthService | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | `ConnectionStrings__AuthServiceDbContext` | `auth`, `auth-migrations` |
+| CatalogService | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
+| FileService | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
+
+Both Compose files define a shared shell entrypoint that assembles the named connection string before starting Web or the bundle.
+It quotes the password for Npgsql and doubles embedded double quotes.
+The entrypoint preserves semicolons, dollar signs, backslashes, whitespace, and newlines in the password.
+It replaces the shell with the service command through `exec`, preserving signal delivery and exit status.
+Compose validates all required settings even when their backend profiles are disabled.
+
+All three PostgreSQL registrations read the generated named connection strings through `NpgsqlDataSourceBuilder`.
+The application code does not combine `Database__*` settings; Compose performs that step.
+For standalone execution, missing or empty connection strings have no application fallback.
+
+Changing `*_DB_PASSWORD` changes the connection string on the next container creation but does not rotate an existing PostgreSQL password.
+Follow the password-change procedure below before recreating application containers.
+
+For execution outside Docker, supply the named connection string with a host address reachable from the application.
+The checked-in Compose files do not publish PostgreSQL to the host.
 
 ## Start and inspect
 
@@ -167,7 +201,7 @@ Each database revokes all database privileges from `PUBLIC`, which means all Pos
 Only its owner and the administrator can connect initially.
 The owner controls schema creation, including the default `public` schema through PostgreSQL's `pg_database_owner` role.
 Microservice roles have no superuser, role-creation, database-creation, replication, or row-security-bypass privileges.
-Each role will serve both its application and its migration container.
+Each role serves both its application and its migration container when their connection strings use that role.
 
 ## Shared logging
 
@@ -177,7 +211,7 @@ Containers use `http://seq:80`; the host uses `http://127.0.0.1:5341` by default
 `SEQ_HOST` and `SEQ_PORT` override the published host address and port.
 Seq uses no authentication in this local environment and binds to loopback by default.
 
-Start Seq separately, or start AuthService or CatalogService with its dependencies.
+Start Seq separately, or start AuthService, CatalogService, or FileService with its dependencies.
 
 ```sh
 docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d seq
@@ -186,7 +220,7 @@ curl --fail http://127.0.0.1:5341/health
 
 Open `http://127.0.0.1:5341` to view logs.
 When using a custom `SEQ_PORT`, substitute that port in host URLs.
-The `auth` and `catalog` profiles share this Seq instance.
+The `auth`, `catalog`, and `file` profiles share this Seq instance.
 Without a backend profile or explicit service selection, Compose starts PostgreSQL only.
 
 ## Stop and preserve data
@@ -259,10 +293,11 @@ The checks use unique Compose projects, temporary environment files, random cred
 They remove their own containers, networks, volumes, and temporary files after execution.
 They do not use the developer's `.env` or `nomnom_postgres_data` volume.
 
-Checks cover Compose validation, missing settings, schema operations, role restrictions, all six forbidden connections, and incorrect passwords.
+Checks cover both Compose files' backend connection strings, Compose validation, missing settings, schema operations, role restrictions, forbidden connections, and incorrect passwords.
 Restart and container recreation checks preserve test-owned sentinel data and stored credentials despite changed environment settings.
 Sentinel tables exist only inside acceptance volumes.
-The suite checks PostgreSQL infrastructure.
+The suite checks PostgreSQL infrastructure and connection-string assembly in all six backend containers through both Compose files.
+It does not exercise backend startup or HTTP endpoints.
 When application projects exist, verify shared .NET settings by building their solutions.
 
 If execution is interrupted, inspect the remaining resources with the `nomnom-acceptance-` prefix.

@@ -127,7 +127,7 @@ PostgreSQL is reachable inside the Docker network without a published host port 
 
 All backend services must send logs to one shared Seq instance: AuthService, CatalogService, and FileService.
 Each service identifies its logs through the `ServiceName` property.
-CatalogService already uses this instance; AuthService and FileService must use it when implemented.
+All three services configure their Seq sink and readiness check to use this shared instance.
 Containers reach Seq at `http://seq:80`; developers access its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`.
 `SEQ_HOST` and `SEQ_PORT` configure the published host address and port.
 
@@ -138,9 +138,10 @@ Each microservice's Dockerfile builds separate images for its application and mi
 Docker Compose runs application containers and separate migration containers.
 Additional images and containers may be introduced when required.
 Infrastructure scripts create PostgreSQL databases and roles separately from EF Core schema migrations.
-Each Infrastructure.Postgres project contains its DbContext, entity configurations, and migrations.
+Each Infrastructure.Postgres project owns its DbContext, entity configurations, and migrations when needed.
 Each microservice's Dockerfile produces an EF Core migration bundle for the migration image.
-The initial scaffold includes an empty DbContext and an initial migration without domain tables, establishing EF Core migration history.
+AuthService, CatalogService, and FileService have empty DbContexts without migration classes or entity configurations, as clarified in issues #32, #33, and #34.
+Their bundles apply no schema migrations and require no baseline migration records; EF Core may create an empty history table.
 
 Migration containers wait for PostgreSQL availability.
 Each application waits for its own migration container to exit successfully before starting.
@@ -152,10 +153,11 @@ See [the migration execution decision](adr/0014-separate-migration-containers.md
 ## Health checks
 
 Each backend application exposes `/health/live` and `/health/ready`.
-Liveness checks whether the application can respond independently of PostgreSQL availability.
+Liveness checks whether the application can respond independently of PostgreSQL and Seq availability.
 Readiness connects to the application's own database using its runtime credentials and executes `SELECT 1`.
-Database failure makes readiness return HTTP 503 while liveness continues returning HTTP 200.
-After database recovery, the next successful readiness check returns HTTP 200.
+Readiness also requests the shared Seq `/health` endpoint.
+Failure of either dependency makes readiness return HTTP 503 while liveness continues returning HTTP 200.
+After both dependencies recover, the next successful readiness check returns HTTP 200 without restarting Web.
 Health checks do not depend on the deferred broker or photo-file storage.
 Docker checks application containers through `/health/ready` and PostgreSQL through `pg_isready`.
 Initial Docker health-check settings are a 10-second interval, 5-second timeout, 3 failed checks, and a 30-second startup grace period.
@@ -165,9 +167,15 @@ Initial Docker health-check settings are a 10-second interval, 5-second timeout,
 A local `.env` file at the repository root stays outside Git; the root `.env.example` is tracked in Git.
 The template contains variable names, safe settings, and empty secret values.
 Each container receives only the environment variables it needs.
-Missing required settings prevent startup with an error identifying the variable without exposing its value.
+Compose rejects missing database initialization settings with an error identifying the variable without exposing its value.
 The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, `POSTGRES_`, and `SEQ_` prefixes.
-Compose maps per-microservice values to common application configuration names, such as `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password`.
+Compose passes database settings to PostgreSQL and maps each backend's values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password`.
+
+The current PostgreSQL registrations read only named `ConnectionStrings` entries and do not consume `Database__*` values.
+They provide no fallback or application validation naming individual database settings.
+A shared entrypoint in each Compose file assembles the named connection string before starting the application or migration bundle.
+It quotes passwords for Npgsql, preserves special characters, and executes the original service command through `exec`.
+The [local connection-string instructions](local-development.md#backend-connection-strings) describe the input settings and runtime variables.
 
 PostgreSQL initialization scripts run only against an empty data volume.
 Subsequent startup preserves existing databases and roles without automatically changing their credentials.
@@ -177,7 +185,7 @@ Credential changes require a separate explicit operation, to be documented in th
 ## Scaffold acceptance checks
 
 - Build all three backend solutions.
-- Start against an empty data volume, create isolated databases, and apply initial migrations.
+- Start against an empty data volume, create isolated databases, and run each empty migration bundle.
 - Verify that each microservice role cannot connect to another microservice's database.
 - Restart without losing data or EF Core migration history.
 - Verify that migration failure prevents its corresponding application from starting.
@@ -192,4 +200,4 @@ These are acceptance criteria for the implementation; the design discussion has 
 
 At the owner's request, the discussion was synthesized into [implementation specification #29](https://github.com/godlevsk1y/nomnom/issues/29), labelled `ready-for-agent`.
 The owner confirmed the acceptance boundaries and criteria during the discussion, including macOS Desktop execution through LibreWPF.
-The discussion prepared documentation and published the specification; application scaffolding, builds, and runtime checks have not started.
+At publication, the discussion had prepared documentation and published the specification; application scaffolding, builds, and runtime checks had not started.

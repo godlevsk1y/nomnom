@@ -4,6 +4,7 @@ AuthService contains five .NET 10 projects with the references defined in the [f
 Domain and Contracts are empty; Core provides dependency registration and `IDbConnectionFactory`.
 Infrastructure.Postgres provides an empty `AuthServiceDbContext`, a shared `NpgsqlDataSource`, and `NpgsqlConnectionFactory`.
 Web mirrors CatalogService’s `Program`, `AddProgramDependencies`, and `Configure` structure with Minimal API health endpoints.
+
 AuthService retains ownership of Accounts, Profiles, credentials, roles, and sessions.
 This scaffold implements no product behavior, controllers, migrations, entity configurations, or application tests.
 
@@ -18,6 +19,9 @@ dotnet build apps/AuthService/AuthService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
+Configure `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD` in `.env`.
+Compose assembles the connection string for both the application and its migration container.
+See the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings) for details.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
@@ -39,6 +43,7 @@ Without a backend profile or explicit service selection, Compose starts PostgreS
 Select `--profile auth --profile catalog` to start both backends with the same PostgreSQL and Seq instances.
 This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5101`; `AUTH_API_HOST` and `AUTH_API_PORT` override these values.
+
 Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
 `SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
 AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
@@ -47,15 +52,23 @@ PostgreSQL and Seq use persistent volumes.
 
 ## Configuration and startup order
 
-Compose maps `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD` into `Database__Name`, `Database__User`, and `Database__Password`.
-`Database__Host` is `postgres` inside the Compose network.
-The application and bundle receive only the AuthService database credentials.
-Missing database settings stop startup with an error naming the setting.
+The PostgreSQL registration reads `ConnectionStrings:AuthServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
+The Compose entrypoint creates the equivalent `ConnectionStrings__AuthServiceDbContext` environment variable before starting the application or bundle.
+It uses `Host=postgres`, `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD`.
+No complete connection string is required in `.env`.
+
+Compose maps these values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password` inside the container.
+The entrypoint quotes the password for Npgsql and doubles embedded double quotes, preserving delimiters, dollar signs, whitespace, and newlines.
+It then replaces the shell with the original application or bundle command through `exec`.
+The application itself reads the assembled connection string and does not combine individual database settings.
+Compose rejects missing or empty required database settings before container creation.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
-For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
-Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
-Alternatively, provide `ConnectionStrings__AuthServiceDbContext` instead of the four database settings.
+For execution outside Compose, supply `ConnectionStrings__AuthServiceDbContext` through your secret manager or shell environment.
+Use a prepared PostgreSQL database reachable from the application host.
+The checked-in Compose files do not publish PostgreSQL to the host.
+Set `Seq__ServerUrl` to a reachable Seq address.
+Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `auth-migrations` waits for healthy PostgreSQL; `auth` waits for successful bundle completion.
