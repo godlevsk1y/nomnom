@@ -48,3 +48,19 @@ CI was not run, and no remote publication occurred during these checks.
 No persistent developer deployment was configured.
 Application builds, EF Core migration containers, and Desktop execution belong to later tickets.
 The package-override check exercises NuGet compatibility; it does not claim LibreWPF runtime acceptance.
+
+## Standards
+
+An independent review compared `f13d243...4d66fed` against the repository's documented standards and the code-review smell baseline.
+It found no documented-standard violations.
+It identified one possible Duplicated Code smell: three tests repeated the password-disclosure assertion.
+The review cleanup replaced those loops with the shared `assert_no_passwords` helper.
+After that cleanup, all five PostgreSQL tests passed again in 22.944 seconds.
+
+## Spec
+
+An independent review compared the same diff against issue #31 and its parent specification #29.
+It found no missing requirements, scope creep, or incorrect implementation.
+CI and application execution remain unverified, as stated above.
+
+Review totals: Standards had one low-priority finding, now resolved; Spec had zero findings.

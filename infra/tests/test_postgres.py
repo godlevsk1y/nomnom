@@ -15,6 +15,12 @@ PREFIXES = ("POSTGRES_", "AUTH_", "CATALOG_", "FILE_")
 SERVICES = ("AUTH", "CATALOG", "FILE")
 
 
+def assert_no_passwords(test_case, values, output):
+    for name, secret in values.items():
+        if name.endswith("PASSWORD"):
+            test_case.assertNotIn(secret, output)
+
+
 class ComposeEnvironment:
     def __init__(self):
         self.directory = tempfile.TemporaryDirectory(prefix="nomnom-acceptance-")
@@ -90,9 +96,7 @@ class ComposeConfigurationTests(unittest.TestCase):
                     result = self.deployment.compose("config", "--quiet", values=values)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(key, result.stderr)
-                    for name, secret in self.deployment.values.items():
-                        if name.endswith("PASSWORD"):
-                            self.assertNotIn(secret, result.stdout + result.stderr)
+                    assert_no_passwords(self, self.deployment.values, result.stdout + result.stderr)
 
 
 class PostgresAcceptanceTests(unittest.TestCase):
@@ -171,9 +175,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
                     self.assertIn("permission denied for database", result.stderr)
         logs = self.deployment.compose("logs", "postgres")
         self.assertEqual(logs.returncode, 0, logs.stderr)
-        for name, secret in self.deployment.values.items():
-            if name.endswith("PASSWORD"):
-                self.assertNotIn(secret, logs.stdout + logs.stderr)
+        assert_no_passwords(self, self.deployment.values, logs.stdout + logs.stderr)
 
     def test_restart_and_recreation_preserve_data_and_stored_credentials(self):
         for service in SERVICES:
@@ -232,9 +234,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(expected, result.stderr)
-                for name, secret in self.deployment.values.items():
-                    if name.endswith("PASSWORD"):
-                        self.assertNotIn(secret, result.stdout + result.stderr)
+                assert_no_passwords(self, self.deployment.values, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
