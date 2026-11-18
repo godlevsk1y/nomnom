@@ -31,6 +31,8 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "${SEQ_HOST:-127.0.0.1}:${SEQ_PORT:-5341}:80"
     volumes:
       - seq_data:/data
 

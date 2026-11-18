@@ -1,6 +1,6 @@
 # Local development
 
-The local environment provides shared .NET settings and PostgreSQL initialization.
+The local environment provides shared .NET settings, PostgreSQL initialization, and a shared Seq service.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
 The [CatalogService instructions](../apps/CatalogService/README.md) cover application startup, logging, and health checks.
 CatalogService currently has an empty DbContext without migration classes, as requested by the owner.
@@ -125,6 +125,7 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `AUTH_API_HOST`, `AUTH_API_PORT` | Reserved publication settings: `127.0.0.1:5101`. |
 | `CATALOG_API_HOST`, `CATALOG_API_PORT` | Reserved publication settings: `127.0.0.1:5102`. |
 | `FILE_API_HOST`, `FILE_API_PORT` | Reserved publication settings: `127.0.0.1:5103`. |
+| `SEQ_HOST`, `SEQ_PORT` | Shared Seq UI and HTTP ingestion endpoint: `127.0.0.1:5341`. |
 
 All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
@@ -167,6 +168,24 @@ Only its owner and the administrator can connect initially.
 The owner controls schema creation, including the default `public` schema through PostgreSQL's `pg_database_owner` role.
 Microservice roles have no superuser, role-creation, database-creation, replication, or row-security-bypass privileges.
 Each role will serve both its application and its migration container.
+
+## Shared logging
+
+AuthService, CatalogService, and FileService must send logs to one shared Seq instance.
+Each service sets `ServiceName` to its application name so developers can filter logs in Seq.
+Containers use `http://seq:80`; the host uses `http://127.0.0.1:5341` by default.
+`SEQ_HOST` and `SEQ_PORT` override the published host address and port.
+Seq uses no authentication in this local environment and binds to loopback by default.
+
+Start Seq separately, or start CatalogService with its dependencies.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d seq
+curl --fail http://127.0.0.1:5341/health
+```
+
+Open `http://127.0.0.1:5341` to view logs.
+When using a custom `SEQ_PORT`, substitute that port in host URLs.
 
 ## Stop and preserve data
 

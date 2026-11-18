@@ -37,7 +37,10 @@ docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog
 Without the `catalog` profile or explicit service selection, Compose starts PostgreSQL only.
 This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5102`; `CATALOG_API_HOST` and `CATALOG_API_PORT` override these values.
-Seq remains inside the Compose network, with authentication disabled for this local environment.
+Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
+`SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
+AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
+Use each service's `ServiceName` property to filter its logs.
 PostgreSQL and Seq use persistent volumes.
 
 ## Configuration and startup order

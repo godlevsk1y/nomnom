@@ -116,12 +116,20 @@ Each microservice uses one database login role shared by its application and mig
 That role can change its own database schema and read and write its own application data, without access to other microservices' databases.
 It has no superuser, role-creation, or database-creation privileges.
 PostgreSQL administration credentials are reserved for infrastructure initialization.
-The initial environment contains the backend and PostgreSQL; the broker and photo-file storage will be added later.
+The initial environment contains the backend, PostgreSQL, and Seq; the broker and photo-file storage will be added later.
 This staging preserves the [required broker for photo notifications](adr/0010-photo-removal-notifications.md).
 
 Backend APIs publish to `127.0.0.1` by default: AuthService on port 5101, CatalogService on 5102, and FileService on 5103.
 Bind addresses and host ports are configurable through environment variables.
 PostgreSQL is reachable inside the Docker network without a published host port by default.
+
+## Shared logging
+
+All backend services must send logs to one shared Seq instance: AuthService, CatalogService, and FileService.
+Each service identifies its logs through the `ServiceName` property.
+CatalogService already uses this instance; AuthService and FileService must use it when implemented.
+Containers reach Seq at `http://seq:80`; developers access its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`.
+`SEQ_HOST` and `SEQ_PORT` configure the published host address and port.
 
 ## Database migrations
 
@@ -158,7 +166,7 @@ A local `.env` file at the repository root stays outside Git; the root `.env.exa
 The template contains variable names, safe settings, and empty secret values.
 Each container receives only the environment variables it needs.
 Missing required settings prevent startup with an error identifying the variable without exposing its value.
-The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, and `POSTGRES_` prefixes.
+The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, `POSTGRES_`, and `SEQ_` prefixes.
 Compose maps per-microservice values to common application configuration names, such as `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password`.
 
 PostgreSQL initialization scripts run only against an empty data volume.
