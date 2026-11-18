@@ -16,6 +16,7 @@ See [the implementation stack](adr/0011-dotnet-implementation-stack.md) and [the
 Application project names use PascalCase: `AuthService`, `CatalogService`, `FileService`, and `Desktop`.
 Each application has a `.slnx` solution file beside `src/` and `tests/` directories.
 Application projects live under `src/`; test projects will live under `tests/`.
+The [backend testing design](backend-testing.md) records the confirmed test stack and unresolved technical details.
 `infra/` contains environment startup configuration and infrastructure setup files.
 The existing `docs/` directory contains requirements, design decisions, and developer documentation.
 
