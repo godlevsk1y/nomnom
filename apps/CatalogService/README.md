@@ -52,7 +52,7 @@ For execution outside Compose, provide the four `Database__` settings and a reac
 Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
 Alternatively, provide `ConnectionStrings__CatalogServiceDbContext` instead of the four database settings.
 
-The Dockerfile builds separate `app` and `migrations` images without another application project.
+The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
 `catalog-migrations` waits for healthy PostgreSQL; `catalog` waits for successful bundle completion.
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
