@@ -12,18 +12,6 @@ public static class DependencyInjectionExtensions
     public static IServiceCollection AddPostgresInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString(nameof(CatalogServiceDbContext));
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            connectionString = new NpgsqlConnectionStringBuilder
-            {
-                Host = RequiredSetting(configuration, "Database:Host"),
-                Database = RequiredSetting(configuration, "Database:Name"),
-                Username = RequiredSetting(configuration, "Database:User"),
-                Password = RequiredSetting(configuration, "Database:Password"),
-                Timeout = 3,
-                CommandTimeout = 3,
-            }.ConnectionString;
-        }
 
         services.AddSingleton<NpgsqlDataSource>(sp =>
         {
