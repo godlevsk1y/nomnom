@@ -15,11 +15,12 @@ FROM build AS bundle
 ARG TARGETARCH
 RUN dotnet tool install dotnet-ef --version 10.0.0 --tool-path /tools --source https://api.nuget.org/v3/index.json
 RUN --mount=type=secret,id=nuget_credentials,required=true \
+    case "$TARGETARCH" in amd64) bundle_arch=x64 ;; *) bundle_arch="$TARGETARCH" ;; esac && \
     NuGetPackageSourceCredentials_github="$(cat /run/secrets/nuget_credentials)" \
     /tools/dotnet-ef migrations bundle \
     --project apps/CatalogService/src/CatalogService.Infrastructure.Postgres \
     --startup-project apps/CatalogService/src/CatalogService.Web \
-    --configuration Release --self-contained --target-runtime linux-${TARGETARCH} \
+    --configuration Release --self-contained --target-runtime linux-${bundle_arch} \
     --output /out/efbundle \
     -- --ConnectionStrings:CatalogServiceDbContext="Host=localhost" --Seq:ServerUrl=http://localhost:5341
 
