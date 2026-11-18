@@ -1,0 +1,100 @@
+# CatalogService
+
+CatalogService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
+Domain and Contracts are empty; Core provides dependency registration and `IDbConnectionFactory`.
+Infrastructure.Postgres provides an empty `CatalogServiceDbContext`, a shared `NpgsqlDataSource`, and `NpgsqlConnectionFactory`.
+Web follows the supplied `Program`, `AddProgramDependencies`, and `Configure` examples, including controller registration.
+No catalog operations, controllers, migrations, entity configurations, or new tests are included.
+
+## Build
+
+Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-packages), then build from the repository root.
+
+```sh
+dotnet build apps/CatalogService/CatalogService.slnx
+```
+
+## Start with Compose
+
+Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
+Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
+Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
+The Dockerfile does not copy credentials into image layers or runtime containers.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog up -d --build --wait --wait-timeout 180
+```
+
+Alternatively, select `catalog` explicitly; Compose starts its dependencies automatically.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180 catalog
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog ps -a
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog logs catalog-migrations catalog
+```
+
+Without the `catalog` profile or explicit service selection, Compose starts PostgreSQL only.
+This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
+API publication defaults to `127.0.0.1:5102`; `CATALOG_API_HOST` and `CATALOG_API_PORT` override these values.
+Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
+`SEQ_HOST` and `SEQ_PORT` override the published address and port; containers use `http://seq:80`.
+AuthService, CatalogService, and FileService must send logs to this one shared Seq instance.
+Use each service's `ServiceName` property to filter its logs.
+PostgreSQL and Seq use persistent volumes.
+
+## Configuration and startup order
+
+Compose maps `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` into `Database__Name`, `Database__User`, and `Database__Password`.
+`Database__Host` is `postgres` inside the Compose network.
+The application and bundle receive only the CatalogService database credentials.
+Missing database settings stop startup with an error naming the setting.
+Compose runs Web with an init process so an unhandled startup exception terminates its container.
+
+For execution outside Compose, provide the four `Database__` settings and a reachable Seq address through `Seq__ServerUrl`.
+Set `Serilog__WriteTo__1__Args__serverUrl` to the same Seq address.
+Alternatively, provide `ConnectionStrings__CatalogServiceDbContext` instead of the four database settings.
+
+The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
+`catalog-migrations` waits for healthy PostgreSQL; `catalog` waits for successful bundle completion.
+A failed bundle prevents application startup.
+The application does not apply migrations during startup.
+
+The owner's issue #32 clarification excludes migration classes and entity configurations, overriding the original baseline requirement.
+The bundle therefore contains no migrations and establishes no baseline migration record.
+EF Core can create its empty migration-history table; repeated execution applies no schema migrations.
+Add real migrations only when a later task requires them.
+
+To execute the bundle again against the existing database:
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog run --rm catalog-migrations
+```
+
+## Health checks and logging
+
+```sh
+curl --fail http://127.0.0.1:5102/health/live
+curl --fail http://127.0.0.1:5102/health/ready
+```
+
+Liveness returns HTTP 200 while Web responds, independently of PostgreSQL and Seq.
+Readiness executes `SELECT 1` against the CatalogService database and requests Seq's `/health`, matching the supplied health-check example.
+Both dependencies must succeed for readiness to return HTTP 200.
+A dependency failure returns HTTP 503; a later successful check restores HTTP 200 without restarting Web.
+Responses contain health status without dependency exception details.
+Docker probes readiness every 10 seconds, with a 5-second timeout, three failures, and a 30-second startup grace period.
+
+Serilog creates a bootstrap console logger, then registers the host logger with configured console and Seq sinks.
+Logs include `SourceName`, `ServiceName`, exception details, and the request's `TraceId`.
+Successful health requests use Debug level; failed requests use Error level.
+OpenAPI and Scalar are available only outside Production, as in the supplied application configuration.
+
+## Stop
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml --profile catalog down
+```
+
+This command retains database and Seq volumes.
+Follow the [local environment instructions](../../docs/local-development.md) for credential changes and intentional volume removal.

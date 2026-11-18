@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      AUTH_DB_NAME: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
+      AUTH_DB_USER: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      CATALOG_DB_NAME: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      CATALOG_DB_USER: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      FILE_DB_NAME: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
+      FILE_DB_USER: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
+      FILE_DB_PASSWORD: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  seq:
+    image: datalust/seq:2026.1
+    profiles: [catalog]
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "${SEQ_HOST:-127.0.0.1}:${SEQ_PORT:-5341}:80"
+    volumes:
+      - seq_data:/data
+
+  catalog-migrations:
+    profiles: [catalog]
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: migrator
+      secrets:
+        - github_nuget_credentials
+    environment:
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  catalog:
+    profiles: [catalog]
+    init: true
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: final
+      secrets:
+        - github_nuget_credentials
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Development
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      catalog-migrations:
+        condition: service_completed_successfully
+      seq:
+        condition: service_started
+    ports:
+      - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  seq_data:
+
+secrets:
+  github_nuget_credentials:
+    environment: NuGetPackageSourceCredentials_github

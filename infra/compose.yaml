@@ -25,5 +25,73 @@ services:
       retries: 3
       start_period: 30s
 
+  seq:
+    image: datalust/seq:2026.1
+    profiles: [catalog]
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "${SEQ_HOST:-127.0.0.1}:${SEQ_PORT:-5341}:80"
+    volumes:
+      - seq_data:/data
+
+  catalog-migrations:
+    profiles: [catalog]
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: migrator
+      secrets:
+        - github_nuget_credentials
+    environment:
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  catalog:
+    profiles: [catalog]
+    init: true
+    build:
+      context: ..
+      dockerfile: apps/CatalogService/Dockerfile
+      target: final
+      secrets:
+        - github_nuget_credentials
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_ENVIRONMENT: Production
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      catalog-migrations:
+        condition: service_completed_successfully
+      seq:
+        condition: service_started
+    ports:
+      - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
 volumes:
   postgres_data:
+  seq_data:
+
+secrets:
+  github_nuget_credentials:
+    environment: NuGetPackageSourceCredentials_github
