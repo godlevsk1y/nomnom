@@ -24,6 +24,9 @@ A product and its weight in grams in a specific dish.
 A culinary catalog entry describing food or drink, with one ingredient list and yield shared by all its recipes.
 Variants with different products or ingredient weights are separate dishes.
 
+**Dish photo**:
+An optional image belonging to one dish, never shared with another dish.
+
 **Author**:
 The user who created a product, dish, or recipe.
 Editing a record or deleting its author's Account never transfers authorship.
