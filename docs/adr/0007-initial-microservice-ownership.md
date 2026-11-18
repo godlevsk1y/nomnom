@@ -5,7 +5,8 @@ Keeping these together supports atomic Profile and password changes, session rev
 
 The Catalog microservice owns products, dishes, ingredient lists, recipes, Category and Base tags, and nutrition calculations and results.
 Keeping recipes with dishes avoids cross-service coordination for recipe creation, dish deletion, and their conflicting requests.
-Nutrition remains with its source data because it describes those products and dishes; delayed recalculation does not require a separate microservice.
+Nutrition remains with its source data because it describes those products and dishes.
+Catalog calculates nutrition when a dish is requested; see the [calculation-on-request decision](0009-nutrition-calculation-on-request.md).
 
 The Photos microservice owns photo files and their technical metadata.
 Catalog owns the association between a dish and its photo, including which photo to show and when to hide it.

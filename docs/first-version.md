@@ -35,20 +35,22 @@ See the [initial ownership decision](adr/0007-initial-microservice-ownership.md)
 ## Cross-service interactions
 
 Each owning microservice is the source of truth for its data and rules.
-The following table defines required information and outcomes, without selecting APIs, message formats, or transport technologies.
+The following table defines required information and outcomes without selecting APIs or message formats.
+Photo replacement and removal notifications use a message broker; the broker technology remains undecided.
 
 | Interaction | Required information and source | Timing and failure outcome |
 | --- | --- | --- |
 | Check access to an operation | Accounts confirms the Account identity, session validity, and current role; the executing microservice applies its permission rules. | Required before authorization. If current access cannot be checked, reject temporarily without ending the session. |
 | Display an author or last editor | Accounts supplies the referenced Account's current name or deleted state. Catalog owns the reference. | If access succeeds but author details are unavailable, show the available record with an explanation. A loading failure does not establish deletion. |
 | Store a new photo | Photos confirms storage and identifies the stored file. Catalog owns the association saved with the dish. | Attempt before saving the new association. Upload failure allows dish saving without the new photo; failed replacement preserves the previous photo. |
-| Serve a dish photo | Catalog determines the file's current dish association and whether deletion makes it unavailable. Accounts confirms current access. | Required for new reads, including saved photo links. If current access or deletion state cannot be checked, return a temporary error. |
+| Clean up a replaced or explicitly removed photo | Catalog sends a notification through a message broker. Photos owns the file's deletion state and removal. | On notification processing, Photos soft-deletes the file and stops serving it, including through saved links. Permanent removal follows after at least 336 hours from file soft deletion. |
+| Serve a dish photo | Catalog determines the dish's current photo and its deletion visibility. Photos supplies the file's deletion state. Accounts confirms current access. | A former file remains accessible after replacement or explicit removal until Photos soft-deletes it. Dish deletion immediately hides the current photo. If required access or deletion state cannot be checked, return a temporary error. |
 | Clear deleted Account references | Accounts supplies the stable identity of the permanently deleted Account. Catalog clears matching author and last-editor references. | Asynchronous. Delayed processing never permits displaying the deleted user's name or transferring authorship. |
 | Permanently remove a deleted dish's photo | Catalog preserves the file identity and original dish soft-deletion time independently of the dish record. Photos performs file removal. | Asynchronous, after the minimum 336-hour retention period. Retry after recovery without resetting the original retention period. |
 | Clean up an unassociated upload | Catalog confirms the association state; Photos owns file cleanup. | Deferred. Postpone if Catalog is unavailable; coordinate with dish saving to avoid removing a referenced file. |
 
-Nutrition recalculation remains internal to Catalog, which owns both its inputs and results.
-The existing calculation requirements govern delayed updates, failure recovery, and protection against older results replacing newer results.
+Nutrition calculation remains internal to Catalog, which owns its inputs and calculates results when a dish is requested.
+The calculation requirements govern precision, display, and calculation failures.
 Access checks and current dish-photo visibility cannot depend solely on delayed notifications.
 
 ### Required scenario checks
@@ -57,10 +59,10 @@ Access checks and current dish-photo visibility cannot depend solely on delayed 
 | --- | --- |
 | Session revocation or role change | Accounts supplies current access state; Catalog and Photos enforce it for new requests. Previously authorized operations may complete. |
 | Conflicting catalog changes | Catalog enforces the existing sequential processing outcomes, relationship rules, product-name uniqueness, and atomic dish saving. |
-| Product changes and nutrition recalculation | Catalog updates affected results within 60 seconds during normal operation and recovers after calculation failures under the existing nutrition rules. |
+| Product changes and nutrition calculation | Catalog calculates nutrition when a dish is requested, using saved product values, the dish's ingredient list, and yield. |
 | Dish deletion while Photos is unavailable | Catalog hides the dish, ingredient list, recipes, and photo together. Permanent dish cleanup can finish before photo cleanup; the durable instruction survives independently. |
 
-Coordination, durable delivery, retry mechanisms, and physical storage remain implementation decisions.
+Apart from the selected broker for photo notifications, coordination, durable delivery, retry mechanisms, and physical storage remain implementation decisions.
 
 ## Catalog operations
 
@@ -95,6 +97,7 @@ Each product describes food in a specific state; dry rice and cooked rice are di
 A dish has a name, category, base, yield, photo, and ingredient list.
 The dish catalog includes drinks, sauces, desserts, and preparations such as dough.
 A dish photo is optional.
+Each dish has its own photo; different dishes cannot share a photo file.
 Category and base are two tag types in one shared tag catalog.
 A dish requires exactly one Category tag and exactly one Base tag.
 Category describes the kind of dish, such as soup.
@@ -120,6 +123,19 @@ The client reports dish saving failures or unconfirmed outcomes under the existi
 If a replacement photo upload fails, the client saves other valid dish changes while preserving the previous photo.
 After confirmed saving, the client displays “Блюдо сохранено, фотография не заменена” and explains the upload failure.
 Explicit photo removal is a separate user action.
+After a successful photo replacement, the dish references the new file.
+Changing or explicitly removing the association alone does not immediately revoke access to the former file through its saved link.
+These reads still require a valid session and current access permissions.
+Catalog notifies Photos through a message broker after a photo is successfully replaced or explicitly removed.
+Photos soft-deletes the former file when it processes the notification and permanently removes it after 14 days (336 hours).
+The retention period starts when Photos soft-deletes the file.
+After file soft deletion, Photos rejects new reads, including reads through saved links.
+Repeated notification processing preserves the original soft-deletion time and does not restart retention.
+Cleanup must coordinate with concurrent dish saving so it never removes a file currently referenced by a successfully saved dish.
+The owner chose delayed link revocation after replacement or explicit removal to simplify implementation.
+Dish deletion still hides its current photo immediately, independently of notification delivery, under the existing coordinated-visibility rule.
+Previously replaced or explicitly removed files follow their own notification and retention lifecycle.
+See the [photo notification decision](adr/0010-photo-removal-notifications.md).
 
 Photos owns cleanup of uploaded files that never receive a dish association, including files abandoned after form closure or rejected dish saving.
 Catalog confirms whether a file has a dish association; if Catalog is unavailable, Photos postpones cleanup.
@@ -231,27 +247,28 @@ Displayed zeroes do not replace positive values in subsequent calculations.
 
 ### Calculation errors
 
-If valid dish data can be saved but nutritional value cannot be calculated, the system still saves the dish.
+Saving valid dish data does not depend on calculating its nutritional value.
 Dish details and the entire ingredient list remain subject to the all-or-nothing saving rule.
-The system displays "Nutritional value unavailable" with an explanation instead of numeric nutritional values.
+If calculation fails during a read, the system returns the available dish data and an explanation.
+The client displays "Nutritional value unavailable" instead of numeric nutritional values.
 Numeric representation and storage limits remain implementation decisions; they do not establish a domain maximum for ingredient weights or dish yields.
 
 ### Product changes
 
-Changes to a product's nutrient values update the nutrient and calorie values of existing dishes that use that product.
-This update may be delayed; the application may display previous values until recalculation completes, without a pending-update indicator.
+Changes to a product's nutrient values affect the calculated nutrient and calorie values of existing dishes that use that product.
+Catalog calculates these values when a dish is requested, using saved product values, the dish's ingredient list, and yield.
 
-### Nutrition updates
+### Calculation on request
 
-During normal operation, updated dish nutrition must become available through server reads within 60 seconds after a product change is saved successfully.
-This limit does not require an already open WPF screen to refresh automatically.
-During a prolonged recalculation failure, users continue working with the catalog and see previous values without a warning.
-The system automatically recalculates affected dishes after recovery.
-Recalculation may skip intermediate product changes, but must eventually reflect the latest saved product values and dish ingredient list.
-Duplicate or delayed processing must not replace an up-to-date result with an older result.
-These requirements apply when product values and a dish's ingredient list change concurrently.
-After recovery, server reads return recalculated values once processing completes; an already open screen may still show its previous values.
-The 60-second limit is a requirement for normal operation, not a guarantee during a recalculation failure.
+The backend calculates a dish's nutritional value while processing a request for that dish.
+Each response uses product values, ingredient weights, and yield that existed together in one consistent catalog state.
+Concurrent changes cannot make one response combine inputs that never existed together.
+The same rule applies after dish creation and changes to product values, ingredient lists, or yield.
+The first version does not require background recalculation or a waiting period for updated results.
+If calculation fails, the response follows the calculation-error rules instead of returning an earlier result as current.
+An already open WPF screen may retain previously loaded values until its next request; automatic refresh remains undecided.
+This replaces the earlier delayed-recalculation requirement and its 60-second deadline.
+See the [calculation-on-request decision](adr/0009-nutrition-calculation-on-request.md).
 
 ## Relationships
 
@@ -501,9 +518,8 @@ Clearing either association preserves the record and its last modification time,
 The following decisions require further design work:
 
 - Numeric representation and technical storage limits.
-- Detailed nutrition deadline handling during repeated changes, recovery timing, operational notifications, and automatic refresh of open screens.
-- Nutrition update timing after dish ingredient changes, apart from concurrent product changes covered above.
-- Initial Administrator provisioning failure handling, deferred by the owner to later implementation design.
+- Automatic refresh of nutritional values on open screens.
+- Initial Administrator provisioning failures and coordination with ordinary registration, deferred by the owner to implementation design.
 - Coordination mechanisms for concurrent catalog and Profile operations.
 - Microservice coordination mechanisms for catalog deletion and permanent cleanup.
 - Search patterns, input normalization, and live search for products and recipes.
