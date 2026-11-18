@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuthService.Domain/AuthService.Domain.csproj" />
+    <Project Path="src/AuthService.Core/AuthService.Core.csproj" />
+    <Project Path="src/AuthService.Infrastructure.Postgres/AuthService.Infrastructure.Postgres.csproj" />
+    <Project Path="src/AuthService.Web/AuthService.Web.csproj" />
+    <Project Path="src/AuthService.Contracts/AuthService.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+</Solution>

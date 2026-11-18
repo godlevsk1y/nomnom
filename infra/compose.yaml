@@ -27,7 +27,7 @@ services:
 
   seq:
     image: datalust/seq:2026.1
-    profiles: [catalog]
+    profiles: [auth, catalog]
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
@@ -35,6 +35,58 @@ services:
       - "${SEQ_HOST:-127.0.0.1}:${SEQ_PORT:-5341}:80"
     volumes:
       - seq_data:/data
+
+  auth-migrations:
+    profiles: [auth]
+    build:
+      context: ..
+      dockerfile: apps/AuthService/Dockerfile
+      target: migrator
+      secrets:
+        - github_nuget_credentials
+    environment:
+      Database__Host: postgres
+      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
+      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  auth:
+    profiles: [auth]
+    init: true
+    build:
+      context: ..
+      dockerfile: apps/AuthService/Dockerfile
+      target: final
+      secrets:
+        - github_nuget_credentials
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_ENVIRONMENT: Production
+      Database__Host: postgres
+      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
+      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      Seq__ServerUrl: http://seq:80
+      Serilog__WriteTo__1__Args__serverUrl: http://seq:80
+    depends_on:
+      auth-migrations:
+        condition: service_completed_successfully
+      seq:
+        condition: service_started
+    ports:
+      - "${AUTH_API_HOST:-127.0.0.1}:${AUTH_API_PORT:-5101}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   catalog-migrations:
     profiles: [catalog]

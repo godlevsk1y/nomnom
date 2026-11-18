@@ -2,8 +2,8 @@
 
 The local environment provides shared .NET settings, PostgreSQL initialization, and a shared Seq service.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
-The [CatalogService instructions](../apps/CatalogService/README.md) cover application startup, logging, and health checks.
-CatalogService currently has an empty DbContext without migration classes, as requested by the owner.
+The [AuthService instructions](../apps/AuthService/README.md) and [CatalogService instructions](../apps/CatalogService/README.md) cover startup, logging, and health checks.
+Both services currently have empty DbContexts without migration classes, as requested by the owner.
 
 ## Prerequisites
 
@@ -122,15 +122,15 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | AuthService database and its login credentials. |
 | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | CatalogService database and its login credentials. |
 | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | FileService database and its login credentials. |
-| `AUTH_API_HOST`, `AUTH_API_PORT` | Reserved publication settings: `127.0.0.1:5101`. |
-| `CATALOG_API_HOST`, `CATALOG_API_PORT` | Reserved publication settings: `127.0.0.1:5102`. |
+| `AUTH_API_HOST`, `AUTH_API_PORT` | AuthService publication settings: `127.0.0.1:5101`. |
+| `CATALOG_API_HOST`, `CATALOG_API_PORT` | CatalogService publication settings: `127.0.0.1:5102`. |
 | `FILE_API_HOST`, `FILE_API_PORT` | Reserved publication settings: `127.0.0.1:5103`. |
 | `SEQ_HOST`, `SEQ_PORT` | Shared Seq UI and HTTP ingestion endpoint: `127.0.0.1:5341`. |
 
 All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
-The API settings reserve configurable host addresses and ports for backend applications.
-Future application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
+The API settings configure host addresses and ports for backend applications.
+Application and migration containers receive only their microservice's credentials, mapped to settings such as `Database__User` and `Database__Password`.
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
 
 ## Start and inspect
@@ -177,7 +177,7 @@ Containers use `http://seq:80`; the host uses `http://127.0.0.1:5341` by default
 `SEQ_HOST` and `SEQ_PORT` override the published host address and port.
 Seq uses no authentication in this local environment and binds to loopback by default.
 
-Start Seq separately, or start CatalogService with its dependencies.
+Start Seq separately, or start AuthService or CatalogService with its dependencies.
 
 ```sh
 docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d seq
@@ -186,6 +186,8 @@ curl --fail http://127.0.0.1:5341/health
 
 Open `http://127.0.0.1:5341` to view logs.
 When using a custom `SEQ_PORT`, substitute that port in host URLs.
+The `auth` and `catalog` profiles share this Seq instance.
+Without a backend profile or explicit service selection, Compose starts PostgreSQL only.
 
 ## Stop and preserve data
 
