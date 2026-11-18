@@ -167,14 +167,15 @@ Initial Docker health-check settings are a 10-second interval, 5-second timeout,
 A local `.env` file at the repository root stays outside Git; the root `.env.example` is tracked in Git.
 The template contains variable names, safe settings, and empty secret values.
 Each container receives only the environment variables it needs.
-Compose rejects missing database initialization settings and named connection strings with an error identifying the variable without exposing its value.
-The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, `POSTGRES_`, `SEQ_`, and `ConnectionStrings__` prefixes.
-Compose passes separate database initialization settings to PostgreSQL and named connection strings to backend containers.
+Compose rejects missing database initialization settings with an error identifying the variable without exposing its value.
+The shared environment uses `AUTH_`, `CATALOG_`, `FILE_`, `POSTGRES_`, and `SEQ_` prefixes.
+Compose passes database settings to PostgreSQL and maps each backend's values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password`.
 
 The current PostgreSQL registrations read only named `ConnectionStrings` entries and do not consume `Database__*` values.
 They provide no fallback or application validation naming individual database settings.
-Both Compose files pass each named connection string to its application and migration container.
-The [local connection-string instructions](local-development.md#backend-connection-strings) describe the keys and credential quoting.
+A shared entrypoint in each Compose file assembles the named connection string before starting the application or migration bundle.
+It quotes passwords for Npgsql, preserves special characters, and executes the original service command through `exec`.
+The [local connection-string instructions](local-development.md#backend-connection-strings) describe the input settings and runtime variables.
 
 PostgreSQL initialization scripts run only against an empty data volume.
 Subsequent startup preserves existing databases and roles without automatically changing their credentials.

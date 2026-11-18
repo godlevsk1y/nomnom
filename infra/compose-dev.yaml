@@ -1,3 +1,15 @@
+# Assemble the Npgsql connection string before starting either Web or the bundle.
+x-database-entrypoint: &database-entrypoint
+  - /bin/sh
+  - -ec
+  - |
+    # The sentinel preserves trailing newlines during command substitution.
+    password=$$(printf '%s_' "$$Database__Password" | sed 's/"/""/g')
+    password=$${password%_}
+    export "$${DATABASE_CONNECTION_STRING_KEY}=Host=$${Database__Host};Database=$${Database__Name};Username=$${Database__User};Password=\"$${password}\""
+    exec "$$@"
+  - --
+
 services:
   postgres:
     image: postgres:18
@@ -38,6 +50,8 @@ services:
 
   auth-migrations:
     profiles: [auth]
+    entrypoint: *database-entrypoint
+    command: ["./efbundle"]
     build:
       context: ..
       dockerfile: apps/AuthService/Dockerfile
@@ -45,7 +59,11 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__AuthServiceDbContext: ${ConnectionStrings__AuthServiceDbContext:?Set ConnectionStrings__AuthServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__AuthServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
+      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -55,6 +73,8 @@ services:
 
   auth:
     profiles: [auth]
+    entrypoint: *database-entrypoint
+    command: ["dotnet", "AuthService.Web.dll"]
     init: true
     build:
       context: ..
@@ -65,7 +85,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__AuthServiceDbContext: ${ConnectionStrings__AuthServiceDbContext:?Set ConnectionStrings__AuthServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__AuthServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env}
+      Database__User: ${AUTH_DB_USER:?Set AUTH_DB_USER in .env}
+      Database__Password: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -84,6 +108,8 @@ services:
 
   catalog-migrations:
     profiles: [catalog]
+    entrypoint: *database-entrypoint
+    command: ["./efbundle"]
     build:
       context: ..
       dockerfile: apps/CatalogService/Dockerfile
@@ -91,7 +117,11 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__CatalogServiceDbContext: ${ConnectionStrings__CatalogServiceDbContext:?Set ConnectionStrings__CatalogServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__CatalogServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -101,6 +131,8 @@ services:
 
   catalog:
     profiles: [catalog]
+    entrypoint: *database-entrypoint
+    command: ["dotnet", "CatalogService.Web.dll"]
     init: true
     build:
       context: ..
@@ -111,7 +143,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__CatalogServiceDbContext: ${ConnectionStrings__CatalogServiceDbContext:?Set ConnectionStrings__CatalogServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__CatalogServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
+      Database__User: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
+      Database__Password: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -129,6 +165,8 @@ services:
       start_period: 30s
   file-migrations:
     profiles: [file]
+    entrypoint: *database-entrypoint
+    command: ["./efbundle"]
     build:
       context: ..
       dockerfile: apps/FileService/Dockerfile
@@ -136,7 +174,11 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Set ConnectionStrings__FileServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__FileServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
+      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
+      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:
@@ -146,6 +188,8 @@ services:
 
   file:
     profiles: [file]
+    entrypoint: *database-entrypoint
+    command: ["dotnet", "FileService.Web.dll"]
     init: true
     build:
       context: ..
@@ -156,7 +200,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__FileServiceDbContext: ${ConnectionStrings__FileServiceDbContext:?Set ConnectionStrings__FileServiceDbContext in .env}
+      DATABASE_CONNECTION_STRING_KEY: ConnectionStrings__FileServiceDbContext
+      Database__Host: postgres
+      Database__Name: ${FILE_DB_NAME:?Set FILE_DB_NAME in .env}
+      Database__User: ${FILE_DB_USER:?Set FILE_DB_USER in .env}
+      Database__Password: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
     depends_on:

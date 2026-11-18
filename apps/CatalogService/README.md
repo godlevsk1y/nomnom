@@ -17,8 +17,9 @@ dotnet build apps/CatalogService/CatalogService.slnx
 ## Start with Compose
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
-Set the named connection strings in `.env`, as described in the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings).
-Compose passes each service's connection string to its application and migration container.
+Configure `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD` in `.env`.
+Compose assembles the connection string for both the application and its migration container.
+See the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings) for details.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
@@ -49,14 +50,15 @@ PostgreSQL and Seq use persistent volumes.
 ## Configuration and startup order
 
 The PostgreSQL registration reads `ConnectionStrings:CatalogServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
-Use `ConnectionStrings__CatalogServiceDbContext` for the equivalent environment variable.
-The code does not construct a connection string from `Database__Host`, `Database__Name`, `Database__User`, or `Database__Password`.
-It has no fallback for a missing or empty connection string and no application validation naming individual database settings.
+The Compose entrypoint creates the equivalent `ConnectionStrings__CatalogServiceDbContext` environment variable before starting the application or bundle.
+It uses `Host=postgres`, `CATALOG_DB_NAME`, `CATALOG_DB_USER`, and `CATALOG_DB_PASSWORD`.
+No complete connection string is required in `.env`.
 
-Compose passes `ConnectionStrings__CatalogServiceDbContext` from `.env` or the shell environment to both `catalog` and `catalog-migrations`.
-Use `Host=postgres` and this service's database, login role, and current password in that string.
-The `CATALOG_DB_*` settings configure PostgreSQL initialization; they do not construct the application connection string.
-Compose rejects missing or empty connection strings before container creation.
+Compose maps these values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password` inside the container.
+The entrypoint quotes the password for Npgsql and doubles embedded double quotes, preserving delimiters, dollar signs, whitespace, and newlines.
+It then replaces the shell with the original application or bundle command through `exec`.
+The application itself reads the assembled connection string and does not combine individual database settings.
+Compose rejects missing or empty required database settings before container creation.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
 
 For execution outside Compose, supply `ConnectionStrings__CatalogServiceDbContext` through your secret manager or shell environment.

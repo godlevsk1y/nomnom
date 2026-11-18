@@ -100,8 +100,8 @@ chmod 600 .env
 ```
 
 Set four distinct passwords in `.env`: `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, and `FILE_DB_PASSWORD`.
-Set the three named backend connection strings listed below.
-The tracked template intentionally leaves passwords and connection strings empty.
+Compose assembles backend connection strings from the database settings below.
+The tracked template intentionally leaves passwords empty.
 Git ignores `.env` and other local `.env.*` files, except `.env.example`.
 
 Single-quote passwords containing `$` or `#` to preserve their literal values.
@@ -129,38 +129,40 @@ Keep `POSTGRES_DB=postgres` unless a separate administration database is require
 | `FILE_API_HOST`, `FILE_API_PORT` | FileService publication settings: `127.0.0.1:5103`. |
 | `SEQ_HOST`, `SEQ_PORT` | Shared Seq UI and HTTP ingestion endpoint: `127.0.0.1:5341`. |
 
-All database initialization settings and named backend connection strings are required and must be nonempty.
+All database initialization settings are required and must be nonempty.
 Missing settings produce an error naming the setting without printing its value.
 The API settings configure host addresses and ports for backend applications.
-Application and migration containers receive only their microservice's named connection string.
-PostgreSQL receives the separate initialization settings.
+Application and migration containers receive only their microservice's database settings.
+Their Compose entrypoint assembles the named connection string before starting the process.
+PostgreSQL receives the initialization settings for all three databases.
+
 Administration credentials remain reserved for infrastructure initialization and explicit operator maintenance.
 
 ## Backend connection strings
 
-All three PostgreSQL registrations read named connection strings and pass them directly to `NpgsqlDataSourceBuilder`.
-They do not construct connection strings from `Database__*` settings or validate individual database fields.
-Missing or empty connection strings have no application fallback.
+Compose assembles each backend connection string from its `*_DB_NAME`, `*_DB_USER`, and `*_DB_PASSWORD` settings.
+The database host is `postgres` inside the Compose network.
+The same settings initialize PostgreSQL and configure the corresponding application and migration container.
+No complete connection string or local Compose override is required.
 
-| Service | Environment variable | Compose containers |
-| --- | --- | --- |
-| AuthService | `ConnectionStrings__AuthServiceDbContext` | `auth`, `auth-migrations` |
-| CatalogService | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
-| FileService | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
+| Service | Settings in `.env` | Generated runtime variable | Compose containers |
+| --- | --- | --- | --- |
+| AuthService | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | `ConnectionStrings__AuthServiceDbContext` | `auth`, `auth-migrations` |
+| CatalogService | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
+| FileService | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
 
-Set all three connection-string variables in `.env` or export them through your secret manager.
-Both Compose files pass each variable unchanged to its application's container and migration container.
-Compose validates all required variables even when their backend profiles are disabled.
-No local Compose override is required.
+Both Compose files define a shared shell entrypoint that assembles the named connection string before starting Web or the bundle.
+It quotes the password for Npgsql and doubles embedded double quotes.
+The entrypoint preserves semicolons, dollar signs, backslashes, whitespace, and newlines in the password.
+It replaces the shell with the service command through `exec`, preserving signal delivery and exit status.
+Compose validates all required settings even when their backend profiles are disabled.
 
-For each connection string, use `Host=postgres` and the matching service's database name, login role, and current password.
-For FileService, the format is `Host=postgres;Database=nomnom_file;Username=nomnom_file;Password="<password>"`.
-Replace the example database and role if `FILE_DB_NAME` or `FILE_DB_USER` differs.
-Within a double-quoted Npgsql value, double each embedded double quote.
-Single-quote the complete `.env` value to preserve dollar signs; escape embedded single quotes as `\'`.
+All three PostgreSQL registrations read the generated named connection strings through `NpgsqlDataSourceBuilder`.
+The application code does not combine `Database__*` settings; Compose performs that step.
+For standalone execution, missing or empty connection strings have no application fallback.
 
-The connection strings and separate `*_DB_*` initialization settings must describe the same databases and credentials.
-Updating an initialization password does not update the connection string or the password already stored in PostgreSQL.
+Changing `*_DB_PASSWORD` changes the connection string on the next container creation but does not rotate an existing PostgreSQL password.
+Follow the password-change procedure below before recreating application containers.
 
 For execution outside Docker, supply the named connection string with a host address reachable from the application.
 The checked-in Compose files do not publish PostgreSQL to the host.
@@ -270,7 +272,6 @@ Enter the new password twice at the hidden prompts.
 Use the same procedure for `nomnom_catalog`, `nomnom_file`, or the administrator `nomnom_admin` as required.
 Exit psql with `\q`.
 Update the matching password in `.env` after the database change.
-For a microservice role, also update its named connection string with the new password.
 When application containers exist, recreate affected containers so they receive the new password.
 Do not pass passwords in SQL command arguments or print resolved Compose configuration when sharing diagnostics.
 
@@ -295,7 +296,7 @@ They do not use the developer's `.env` or `nomnom_postgres_data` volume.
 Checks cover both Compose files' backend connection strings, Compose validation, missing settings, schema operations, role restrictions, forbidden connections, and incorrect passwords.
 Restart and container recreation checks preserve test-owned sentinel data and stored credentials despite changed environment settings.
 Sentinel tables exist only inside acceptance volumes.
-The suite checks PostgreSQL infrastructure and backend connection-string forwarding.
+The suite checks PostgreSQL infrastructure and connection-string assembly in all six backend containers through both Compose files.
 It does not exercise backend startup or HTTP endpoints.
 When application projects exist, verify shared .NET settings by building their solutions.
 

@@ -46,11 +46,6 @@ class ComposeEnvironment:
                 f"{service}_DB_USER": service.lower() + "_login",
                 f"{service}_DB_PASSWORD": secrets.token_hex(24) + "'\\$",
             })
-            password = self.values[f"{service}_DB_PASSWORD"].replace('"', '""')
-            self.values[f"ConnectionStrings__{service.title()}ServiceDbContext"] = (
-                f"Host=postgres;Database={self.values[f'{service}_DB_NAME']};"
-                f"Username={self.values[f'{service}_DB_USER']};Password=\"{password}\""
-            )
         self.environment: dict[str, str] = {
             key: value for key, value in os.environ.items()
             if not key.startswith(PREFIXES) and key != "COMPOSE_FILE"
@@ -108,13 +103,24 @@ class ComposeConfigurationTests(unittest.TestCase):
         self.assertEqual(postgres["healthcheck"]["start_period"], "30s")
         self.assertIn("pg_isready", " ".join(postgres["healthcheck"]["test"]))
 
-    def test_backends_receive_their_named_connection_strings(self) -> None:
+    def test_backends_build_connection_strings_from_database_settings(self) -> None:
         for service in SERVICES:
-            password = (self.deployment.values[f"{service}_DB_PASSWORD"] + ';"# = ').replace('"', '""')
-            self.deployment.values[f"ConnectionStrings__{service.title()}ServiceDbContext"] = (
-                f"Host=postgres;Database={self.deployment.values[f'{service}_DB_NAME']};"
-                f"Username={self.deployment.values[f'{service}_DB_USER']};Password=\"{password}\""
+            self.deployment.values[f"{service}_DB_PASSWORD"] += ';"# = \n'
+        override = Path(self.deployment.directory.name) / "probe-images.yaml"
+        override.write_text("services:\n" + "".join(
+            f"  {name}:\n    image: postgres:18\n    pull_policy: never\n"
+            for service in SERVICES
+            for name in (service.lower(), service.lower() + "-migrations")
+        ))
+
+        def cleanup() -> None:
+            result = self.deployment.compose(
+                "-f", str(override), "--profile", "auth", "--profile", "catalog",
+                "--profile", "file", "down", "--volumes", "--remove-orphans",
             )
+            self.assertEqual(result.returncode, 0, "Could not remove connection-string probe resources")
+
+        self.addCleanup(cleanup)
         for filename in ("compose.yaml", "compose-dev.yaml"):
             with self.subTest(compose_file=filename):
                 result = self.deployment.compose(
@@ -125,16 +131,27 @@ class ComposeConfigurationTests(unittest.TestCase):
                 config = json.loads(result.stdout)
                 for service in SERVICES:
                     key = f"ConnectionStrings__{service.title()}ServiceDbContext"
-                    # Compose escapes dollars when serializing reusable configuration.
-                    expected = self.deployment.values[key].replace("$", "$$")
+                    password = self.deployment.values[f"{service}_DB_PASSWORD"].replace('"', '""')
+                    expected = (
+                        f"Host=postgres;Database={self.deployment.values[f'{service}_DB_NAME']};"
+                        f"Username={self.deployment.values[f'{service}_DB_USER']};Password=\"{password}\""
+                    )
                     for name in (service.lower(), service.lower() + "-migrations"):
                         environment = config["services"][name]["environment"]
-                        self.assertTrue(environment.get(key) == expected, f"{name}: missing or modified connection string")
-                        database_keys = {
-                            setting for setting in environment
-                            if setting.startswith(("ConnectionStrings__", "Database__", "POSTGRES_"))
-                        }
-                        self.assertEqual(database_keys, {key}, name)
+                        self.assertEqual(environment.get("DATABASE_CONNECTION_STRING_KEY"), key)
+                        self.assertFalse(any(
+                            setting.startswith(("POSTGRES_", "AUTH_", "CATALOG_", "FILE_"))
+                            for setting in environment
+                        ), name)
+                        result = self.deployment.compose(
+                            "-f", str(override), "run", "--no-deps", "--rm", name,
+                            "printenv", key, compose_file=ROOT / "infra" / filename,
+                        )
+                        self.assertEqual(result.returncode, 0, f"{name}: connection-string probe failed")
+                        self.assertTrue(
+                            result.stdout.removesuffix("\n") == expected,
+                            f"{filename}/{name}: missing or modified connection string",
+                        )
 
     def test_missing_initialization_values_fail_without_disclosing_secrets(self) -> None:
         for key in self.deployment.values:
