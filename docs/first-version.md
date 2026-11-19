@@ -349,7 +349,8 @@ The first version adds no confirmations for creating records or saving other cat
 ## Initial Administrator appointment
 
 During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
-Ordinary registration assigns the Chef role.
+Ordinary registration accepts Chef or Manager, with Chef as the default.
+Registration through the API cannot assign Administrator.
 The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
 The system applies registration validation rules to those names, login, and password.
 An operator appoints and changes roles outside the user application after initial setup.
@@ -363,7 +364,7 @@ See the [catalog-only administration decision](adr/0005-catalog-only-administrat
 Users must register and sign in before accessing the shared dish catalog.
 All signed-in users can view the shared dish catalog.
 The system has exactly three roles: Administrator, Manager, and Chef.
-New accounts receive the Chef role by default.
+New accounts receive the Chef role by default; registration may explicitly select Manager.
 The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations.
 The first version provides no user administration area for any role.
 Administrators manage catalog content but cannot view user lists or manage other Accounts.

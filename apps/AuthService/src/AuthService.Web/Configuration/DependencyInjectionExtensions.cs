@@ -20,7 +20,9 @@ public static class DependencyInjectionExtensions
     {
         services.AddSerilogLogging(configuration);
 
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi();
+        services.AddRegistrationRateLimit(configuration);
         services.AddHealthCheckEndpoints(configuration);
 
         services.Configure<RouteOptions>(options =>

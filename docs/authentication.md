@@ -19,8 +19,8 @@ Add `IAuthServiceCommunication` under `AuthService.Contracts/Communication/` and
 Follow the [owner's communication examples](examples/http-communication/README.md) for errors, options, startup validation, DI registration, and Envelope unwrapping.
 Catalog and Photos use this interface for Accounts session validation.
 Use Shared 1.1.0's `Unauthorized`, `Forbidden`, `TooManyRequests`, and `ServiceUnavailable` errors through `EndpointResults.Error`.
-Adopt the required packages before using these errors; NomNom currently pins Framework 1.0.1.
-Resolve the remaining client-neutral Envelope and HTTP-helper requirements before sharing the typed client with Desktop.
+NomNom now pins Shared Framework, Core, and Kernel 1.1.0 for registration.
+The owner permits Framework in Contracts; Desktop integration remains deferred.
 
 ## Confirmed decisions
 
@@ -104,7 +104,7 @@ Accounts' existing login uniqueness and Account retention rules remain applicabl
 
 | Method and path | Result |
 | --- | --- |
-| `POST /auth/register` | Validate registration fields, create an Account with the Chef role, and return HTTP 201 without a session. |
+| `POST /auth/register` | Validate registration fields, create a Chef or Manager Account, and return HTTP 201 without a session. |
 | `POST /auth/login` | Validate credentials, create a session, and return HTTP 200 with the token, expiration, and current Account summary. |
 | `GET /auth/session` | Validate the supplied token and return HTTP 200 with the session identity, expiration, Account identity, current role, and displayed name. |
 | `DELETE /auth/session` | Delete the matching session and return HTTP 200 with an acknowledgement Envelope; an already ended session returns the same result. |
@@ -184,7 +184,8 @@ Do not add unit tests, other services' automated tests, separate HTTP-client tes
 Verify the following observable outcomes:
 
 - Login comparison and uniqueness follow the existing normalization and deleted-Account reservation rules.
-- Registration creates a Chef Account with a password hash and no session.
+- Registration creates a Chef or Manager Account with a password hash and no session.
+Chef is the default; the registration API rejects Administrator.
 - Successful sign-in creates independent sessions and stores no raw token or plaintext password in the database.
 - A session works before its deadline and fails exactly at the 720-hour boundary without activity-based extension.
 - Sign-out, password changes, Account deletion, and role changes produce the transition outcomes above.

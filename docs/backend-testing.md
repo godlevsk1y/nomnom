@@ -69,6 +69,7 @@ Helper methods for creating and saving scenario data live beside the tests that 
 
 The [Linux CI workflow](local-development.md#continuous-integration) restores, builds, and runs Release tests for each backend solution.
 It also runs the existing PostgreSQL acceptance suite in an independent job.
-The backend solutions currently contain no .NET test projects; a successful CI result does not verify application behavior.
-The integration test projects described above remain planned work.
+AuthService now includes its HTTP integration test project in `AuthService.slnx`.
+CatalogService and FileService retain scaffolds without application tests.
+The backend job runs AuthService tests with PostgreSQL 18 Testcontainers on the runner's Docker daemon.
 Include each future test project in its service's solution so CI can discover it.

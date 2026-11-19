@@ -1,4 +1,8 @@
 using AuthService.Core.Database;
+using AuthService.Core.Features.Accounts;
+using AuthService.Infrastructure.Postgres.Repositories;
+using AuthService.Infrastructure.Postgres.Transactions;
+using Godleback.Shared.Core.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +30,8 @@ public static class DependencyInjectionExtensions
 
         services.AddScoped<IDbConnectionFactory, NpgsqlConnectionFactory>();
 
+        services.AddScoped<IAccountsRepository, AccountsRepository>();
+        services.AddScoped<ITransactionManager, TransactionManager>();
         return services;
     }
 

@@ -105,23 +105,22 @@ The helper preserves deserialized remote errors and rethrows cancellation.
 It still translates malformed bodies, absent results, and other exceptions into an internal error.
 These outcomes do not distinguish invalid responses from failures during body transport.
 
-The Shared library owner must supply one client-neutral Envelope contract and HTTP helper for Contracts and Desktop.
-The helper must expose decoding failures distinctly, or accept the caller's invalid-response error.
-It must leave network failures and timeouts distinguishable to the typed adapter, including failures during body reading.
-The adapter then supplies service-specific communication errors under the existing typed HTTP pattern.
-Moving Envelope and its helper must retain one contract shared with backend response construction.
-Do not copy these types into NomNom or add Framework to Contracts or Desktop.
-Shared library changes belong to the library owner under the [existing package rules](development-foundation.md#shared-libraries).
+The owner now permits Shared references from any NomNom project, including Framework in Contracts.
+AuthService.Contracts uses the existing Shared Envelope directly and decodes it inside its typed adapter.
+This preserves service-specific invalid-response errors and distinguishes transport failures, timeouts, and caller cancellation.
+It does not copy Envelope definitions or change Shared source.
+Desktop integration remains deferred.
 
 ### Package adoption
 
-NomNom still pins `Godleback.Shared.Framework` 1.0.1 in `Directory.Packages.props`; this documentation update does not adopt 1.1.0.
+NomNom pins Shared Framework, Core, and Kernel 1.1.0 centrally in `Directory.Packages.props`.
 The release API description above comes from source inspection, not a restored-package or application-runtime check.
 The [dependency-adoption specification](https://github.com/godlevsk1y/nomnom/issues/54) defines the required consumer checks.
 
 Inspect candidate package metadata and public APIs before adopting a release.
 Pin exact versions centrally and add references only where their layer needs them.
-Keep Contracts independent of Domain, Core, Infrastructure.Postgres, and ASP.NET Core.
+Keep Contracts independent of the owning service’s Domain, Core, and Infrastructure.Postgres projects.
+The owner permits Contracts to reference Shared Framework despite its ASP.NET Core dependency.
 Verify that Desktop's resolved dependency graph has no `Microsoft.AspNetCore.App` requirement.
 Build AuthService, CatalogService, FileService, and Desktop after adoption.
 Verify error status codes, acknowledgement bodies, required headers, and transport behavior.
@@ -161,12 +160,12 @@ Do not automatically retry writes whose outcome may already have been committed.
 
 ### Client compatibility
 
-Contracts interfaces, DTOs, and transport dependencies must remain usable by Desktop.
+AuthService.Contracts currently targets backend consumers; Desktop integration remains deferred.
 The examples reference historical `Shared.*` namespaces; adapt them to the selected `Godleback.Shared.*` packages.
 In Shared 1.1.0, the examples' `UnwrapEnvelopeAsync` helper still belongs to `Godleback.Shared.Framework`, which depends on ASP.NET Core.
-Do not introduce that backend-only dependency into Desktop through a Contracts reference.
-Resolve reusable client-neutral Envelope types and HTTP helpers in Shared before sharing that implementation with Desktop.
-Avoid duplicate Envelope definitions or an ASP.NET Core dependency in Desktop as a workaround.
+The owner explicitly permits Framework in Contracts for this feature.
+Do not duplicate Envelope definitions.
+Verify the Desktop runtime dependency graph when Desktop integration is implemented.
 
 ## Implementation verification
 
