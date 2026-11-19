@@ -422,7 +422,7 @@ It does not automatically repeat the write, because the server may already have 
 The client ignores responses from a previous session after sign-out or a change of Account.
 Those responses cannot open screens, change the current Account's displayed data, or show a successful-save message.
 
-These requirements leave token formats, protocols, libraries, and the implementation mechanism to later design work.
+The [authentication design](authentication.md) records confirmed session mechanisms and proposed implementation details.
 The [session design discussion](https://github.com/godlevsk1y/nomnom/issues/6) is the work item for these requirements.
 
 ## Concurrent changes

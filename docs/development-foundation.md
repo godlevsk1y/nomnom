@@ -39,7 +39,7 @@ Select packages separately for each task and architectural layer across the back
 The owner distributes these libraries as private NuGet packages through GitHub Packages.
 
 Domain may reference `Godleback.Shared.Kernel` directly for shared error and result types.
-Core may reference `Godleback.Shared.Core` when its abstractions support the use case.
+Backend features must implement CQRS using `Godleback.Shared.Core` command, query, and handler abstractions.
 Domain rules remain within their owning microservice.
 These package references preserve the existing restrictions on references between application projects.
 
@@ -52,6 +52,7 @@ The godleback-shared author owns library fixes; those fixes are outside NomNom's
 
 This discussion establishes usage rules; dependency changes belong to a separate implementation step.
 That step selects packages for concrete tasks and verifies compatibility and private package access.
+The [backend feature requirements](backend-development.md) define mandatory Result, endpoint-result, Envelope, Dapper, and HTTP communication conventions.
 
 ## Initial scaffold scope
 
@@ -90,6 +91,13 @@ Web uses Minimal API with endpoints grouped by functionality under `Web/Endpoint
 Each endpoint group provides its own registration method, called through application setup from `Program.cs`.
 The initial Web scaffold registers health checks; product endpoints appear with their corresponding functionality.
 See [the backend project decision](adr/0013-clean-architecture-service-projects.md).
+
+GET/read queries use Dapper and explicit SQL, mapping results directly into response DTOs.
+Query handlers and DTO types must follow the existing project dependency rules.
+Endpoints use the Shared endpoint-result convention and return Envelope bodies for successes and errors.
+Expected business failures use the Result Pattern.
+Contracts gains service-specific HTTP interfaces and typed clients under `Communication/`, following the [owner's examples](examples/http-communication/README.md).
+See the [backend feature requirements](backend-development.md) and [CQRS decision](adr/0017-cqrs-and-direct-sql-queries.md) for details and Shared compatibility prerequisites.
 
 ## Desktop structure
 
