@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AuthService.Web.Endpoints;
 using Godleback.Shared.Framework.Middlewares;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -48,6 +49,8 @@ public static class AppExtensions
             };
         });
         app.UseExceptionMiddleware();
+        app.UseRequestErrors();
+        app.UseRateLimiter();
 
         if (!app.Environment.IsProduction())
         {
@@ -56,6 +59,7 @@ public static class AppExtensions
         }
 
         app.ConfigureHealthChecks();
+        app.MapAccountsEndpoints();
 
         return app;
     }

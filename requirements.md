@@ -52,11 +52,13 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - A login must contain 5–50 characters: Latin letters, digits, `_`, `-`, or `.`.
 - Login comparison ignores case during registration and sign-in; `Chef01` and `chef01` identify the same login.
 - The system trims surrounding login whitespace before validation during registration and sign-in.
+- Registration stores and returns the login in lowercase.
 - A login cannot change after registration.
 - A deleted Account reserves its login until permanent deletion.
 - After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
 - The system creates an account only after all registration checks pass.
-- The system assigns the Chef (Шеф-повар) role to new accounts by default.
+- Registration accepts Chef (Шеф-повар) and Manager (Менеджер), with Chef as the default.
+- Registration through the API cannot assign Administrator (Администратор).
 - Users sign in with their login and password. Both fields are mandatory.
 - If credentials are missing or incorrect, the system rejects sign-in and displays an explanation.
 - After successful sign-in, the system opens the main screen and identifies the current user by name.
@@ -111,7 +113,7 @@ This clarification supersedes the source documents' reference to the Cook role.
 - During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
 - The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
 - The system applies registration validation rules to those names, login, and password.
-- Ordinary registration continues to assign the Chef role.
+- Ordinary registration accepts Chef or Manager, with Chef as the default.
 - Users can delete their own Account, subject to the last-active-Administrator rule.
 - Administrators cannot delete another user's Account.
 - User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.

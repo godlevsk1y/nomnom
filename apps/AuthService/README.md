@@ -1,12 +1,103 @@
 # AuthService
 
 AuthService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
-Domain and Contracts are empty; Core provides dependency registration and `IDbConnectionFactory`.
-Infrastructure.Postgres provides an empty `AuthServiceDbContext`, a shared `NpgsqlDataSource`, and `NpgsqlConnectionFactory`.
-Web mirrors CatalogService’s `Program`, `AddProgramDependencies`, and `Configure` structure with Minimal API health endpoints.
+AuthService owns Accounts, Profiles, credentials, roles, and sessions.
+Registration is the first implemented feature; sign-in, sessions, and Administrator provisioning remain separate work.
 
-AuthService retains ownership of Accounts, Profiles, credentials, roles, and sessions.
-This scaffold implements no product behavior, controllers, migrations, entity configurations, or application tests.
+`Core/Features/Accounts/Commands/RegisterAccount` follows the owner's [DirectoryService feature style](https://github.com/godlevsk1y/not-crm/tree/main/backend/DirectoryService).
+Domain owns login, name, and password rules.
+`Account.Name` contains one `Name` value object with required `FirstName` and `LastName` strings.
+Core validates commands and coordinates hashing and persistence through repository and Shared transaction interfaces.
+The command handler returns `AccountDto` directly; Web wraps that DTO without mapping it again.
+Infrastructure.Postgres owns EF mappings, migrations, repositories, and PostgreSQL error translation.
+Web maps HTTP contracts to commands through Minimal API.
+Contracts contains DTOs and the five-file typed communication pattern.
+
+## Registration
+
+`POST /register` accepts this JSON body:
+
+```json
+{
+  "firstName": "Анна",
+  "lastName": "Иванова",
+  "login": "Chef01",
+  "password": "Example1!",
+  "passwordConfirmation": "Example1!",
+  "role": "Chef"
+}
+```
+
+Names, login, password, and password confirmation are required.
+The optional `role` accepts exactly `Chef` or `Manager`; omission selects `Chef`.
+Explicit null, unknown roles, numeric roles, and `Administrator` produce HTTP 400.
+Registration returns no session, token, or cookie.
+
+| Outcome | Response |
+| --- | --- |
+| Account created | HTTP 201 with `Envelope<AccountDto>` and stable Account identity, login, names, role, and active state |
+| Invalid input or malformed JSON | HTTP 400 with an error Envelope and field messages |
+| Login already reserved | HTTP 409 with `account.login.unavailable` |
+| Registration limit exceeded | HTTP 429 with an error Envelope and `Retry-After` in seconds |
+
+The Login value object trims surrounding whitespace and stores the login in invariant lowercase.
+EF maps Login and Name through `ComplexProperty` into string columns.
+The database stores one login column and enforces an unfiltered unique index on it.
+A check constraint requires lowercase logins, including writes made outside the application.
+EF Core 10 cannot configure indexes over complex properties; the migration creates this index explicitly, following DirectoryService.
+Deleted Accounts therefore retain their login reservation.
+The domain provides no login mutation method; EF rejects login changes after saving.
+Identity `PasswordHasher<Account>` stores only salted password hashes.
+The response never contains the hash or submitted credentials.
+JSON property names use lowerCamelCase, including nested Envelope and validation-error properties.
+
+`RegistrationRateLimitOptions:PermitLimit` defaults to 5; `RegistrationRateLimitOptions:Window` defaults to `00:01:00`.
+Both settings require positive values and validate at startup.
+The separate registration policy uses fixed windows per client IP, no queue, and runs before password hashing.
+Other operations do not use this policy.
+Counters reside in one process and reset after restart; clients sharing an IP share its limit.
+Forwarded client-IP headers are not trusted.
+Multiple Accounts instances require a shared limiter design.
+
+## Typed communication
+
+Backend consumers call `services.AddAuthService(configuration)` from `AuthService.Contracts.Communication.Http`.
+Configure both settings:
+
+```json
+{
+  "AuthServiceOptions": {
+    "BaseAddress": "http://localhost:5101/",
+    "Timeout": "00:00:10"
+  }
+}
+```
+
+Startup rejects missing settings, non-HTTP(S) absolute addresses, and timeouts outside `(0, 2147483647 ms]`.
+`IAuthServiceCommunication.RegisterAccountAsync` returns `Result<AccountDto, Error>` and accepts caller cancellation.
+The adapter preserves remote business errors and distinguishes `auth.invalid_response`, `auth.timeout`, and `auth.unavailable`.
+It passes caller cancellation through and never retries writes automatically.
+Timeout and connection errors explain that saving was not confirmed.
+The adapter uses Shared's Envelope directly because the 1.1.0 helper hides body transport failures.
+The owner permits Framework in Contracts; Desktop remains unchanged and does not reference this client yet.
+Production deployments must protect registration credentials with TLS.
+
+## Integration tests
+
+Run Docker before executing the tests.
+Testcontainers starts PostgreSQL 18, applies real migrations, and resets data through Respawn before each scenario.
+The reset preserves `__EFMigrationsHistory`.
+Tests use xUnit v3, FluentAssertions, WebApplicationFactory, and HTTP requests.
+The test-only startup filter assigns distinct client IPs so limiter counters remain isolated between scenarios.
+It does not enable forwarded headers in production.
+
+```sh
+dotnet test apps/AuthService/AuthService.slnx --configuration Release
+```
+
+Tests cover registration validation, public roles, reserved and concurrent logins, malformed JSON, Envelope responses, and the sixth-request limit.
+They exercise the production typed adapter against AuthService for successful responses and remote conflicts.
+They do not verify Desktop, deployment orchestration, or the adapter's transport-failure branches.
 
 ## Build
 
@@ -79,10 +170,14 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-Issue [#33](https://github.com/godlevsk1y/nomnom/issues/33) excludes migration classes and entity configurations, matching CatalogService’s empty bundle.
-The bundle therefore contains no migrations and establishes no baseline migration record.
-EF Core can create its empty migration-history table; repeated execution applies no schema migrations.
-Add real migrations only when a later task requires them.
+The single `CreateAccounts` migration creates the Account table, its primary key, and the unique index on login.
+It stores Login and Name through complex-property mappings, without a separate normalized-login column.
+A check constraint enforces lowercase logins.
+The migration container applies it before Web starts.
+This consolidated migration targets a fresh database.
+Development databases containing earlier migration IDs from this branch require recreation before applying this migration.
+Repeated bundle execution uses EF migration history and preserves Account data.
+Rolling back this migration drops the Account table and its data.
 
 To execute the bundle again against the existing database:
 

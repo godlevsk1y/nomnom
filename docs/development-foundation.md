@@ -43,10 +43,12 @@ Backend features must implement CQRS using `Godleback.Shared.Core` command, quer
 Domain rules remain within their owning microservice.
 These package references preserve the existing restrictions on references between application projects.
 
-Use `Godleback.Shared.Framework` only on the backend while it depends on ASP.NET Core.
+`Godleback.Shared.Framework` currently depends on ASP.NET Core.
 Shared 1.1.0 adds `Unauthorized`, `Forbidden`, `TooManyRequests`, and `ServiceUnavailable` errors with matching HTTP statuses.
 Its Envelope types and HTTP helper remain in Framework and still depend on ASP.NET Core.
-Contracts and Desktop require a client-neutral Shared package before using those types and helpers.
+The owner permits every NomNom project to reference Shared packages as needed, including Framework in Contracts.
+AuthService.Contracts uses Framework 1.1.0 for the shared Envelope contract.
+Desktop integration remains deferred; this feature adds no Desktop dependency.
 
 Pin exact package versions centrally in `Directory.Packages.props`.
 Update versions through separate changes and verify the affected applications.
@@ -82,12 +84,13 @@ Domain contains the domain model and its validity rules; Core coordinates busine
 | Project suffix | Allowed references within its microservice |
 | --- | --- |
 | Domain | None. |
-| Core | Domain. |
+| Core | Domain and Contracts. |
 | Infrastructure.Postgres | Core and Domain. |
 | Web | Core, Infrastructure.Postgres, and Contracts. |
 | Contracts | None. |
 
 Web maps transport DTOs to use-case inputs and composes application dependencies.
+Command handlers return response DTOs from Contracts directly, as required by [ADR-0018](adr/0018-handlers-return-contract-dtos.md).
 Other applications may reference a microservice's Contracts project rather than its internal layers.
 Web uses Minimal API with endpoints grouped by functionality under `Web/Endpoints/`.
 Each endpoint group provides its own registration method, called through application setup from `Program.cs`.
@@ -151,8 +154,8 @@ Additional images and containers may be introduced when required.
 Infrastructure scripts create PostgreSQL databases and roles separately from EF Core schema migrations.
 Each Infrastructure.Postgres project owns its DbContext, entity configurations, and migrations when needed.
 Each microservice's Dockerfile produces an EF Core migration bundle for the migration image.
-AuthService, CatalogService, and FileService have empty DbContexts without migration classes or entity configurations, as clarified in issues #32, #33, and #34.
-Their bundles apply no schema migrations and require no baseline migration records; EF Core may create an empty history table.
+AuthService now owns Account configuration and the `CreateAccounts` migration.
+CatalogService and FileService retain empty DbContexts and migration bundles; EF Core may create their empty history tables.
 
 Migration containers wait for PostgreSQL availability.
 Each application waits for its own migration container to exit successfully before starting.
