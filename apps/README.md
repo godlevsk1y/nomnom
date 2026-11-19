@@ -8,4 +8,4 @@ Follow the [foundation conventions](../docs/development-foundation.md) for proje
 The [CatalogService scaffold](CatalogService/README.md) establishes the backend pattern.
 The [AuthService scaffold](AuthService/README.md) follows that pattern with its own database and migration bundle.
 The [FileService foundation](FileService/README.md) follows that pattern for Photos.
-Desktop follows in a separate ticket.
+The [Desktop scaffold](Desktop/README.md) opens an empty WPF window independently of Compose.
