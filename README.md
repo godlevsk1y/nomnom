@@ -6,6 +6,7 @@ The repository provides shared .NET 10 settings, isolated PostgreSQL databases, 
 All three services include health checks and shared logging; product operations are not implemented yet.
 
 - [Local setup and acceptance checks](docs/local-development.md)
+- [Linux CI and package access prerequisites](docs/local-development.md#continuous-integration)
 - [AuthService startup](apps/AuthService/README.md)
 - [CatalogService startup](apps/CatalogService/README.md)
 - [FileService startup](apps/FileService/README.md)
