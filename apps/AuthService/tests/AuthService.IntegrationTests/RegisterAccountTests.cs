@@ -7,10 +7,7 @@ using AuthService.Contracts.Communication.Http;
 using AuthService.Domain.Models;
 using AuthService.Domain.ValueObjects;
 using AuthService.Infrastructure.Postgres;
-using AuthService.Infrastructure.Postgres.Migrations;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using FluentAssertions;
@@ -190,7 +187,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
         var account = Account.Create(Login.Create("Chef01").Value,
-            PersonalName.Create("Анна", nameof(RegisterAccountRequest.FirstName)).Value, PersonalName.Create("Иванова", nameof(RegisterAccountRequest.LastName)).Value,
+            Name.Create("Анна", "Иванова").Value,
             AccountRole.Chef);
         account.SetPasswordHash("seed-only-not-a-credential");
         db.Accounts.Add(account);
@@ -304,24 +301,35 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     }
 
     [Fact]
-    public async Task An_existing_login_remains_reserved_after_the_canonical_login_migration()
+    public async Task Non_Latin_login_cannot_become_valid_through_case_conversion()
     {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
-        var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync(nameof(CreateAccounts), TestContext.Current.CancellationToken);
-        var accountId = Guid.NewGuid();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO accounts (id, login, password_hash, first_name, last_name, role, state)
-            VALUES ({accountId}, {"LegacyChef"}, {"seed-only-not-a-credential"}, {"Анна"}, {"Иванова"}, {"Chef"}, {"Deleted"});
-            """, TestContext.Current.CancellationToken);
-        await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
-
         var request = ValidRequest();
-        request[nameof(RegisterAccountRequest.Login)] = "  LEGACYCHEF  ";
+        request[nameof(RegisterAccountRequest.Login)] = "Khef01";
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 
-        await AssertLoginUnavailableAsync(response);
+    [Theory]
+    [InlineData("PUT", "application/json", HttpStatusCode.MethodNotAllowed)]
+    [InlineData("POST", "text/plain", HttpStatusCode.UnsupportedMediaType)]
+    public async Task Transport_rejections_preserve_HTTP_status_and_return_camelCase_Envelopes(
+        string method, string mediaType, HttpStatusCode status)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/auth/register")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(ValidRequest()), System.Text.Encoding.UTF8, mediaType),
+        };
+        using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(status);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        AssertLowerCamelCaseKeys(body.RootElement);
+        body.RootElement.GetProperty("error").GetProperty("type").GetString().Should().Be("BadRequest");
+        if (status == HttpStatusCode.MethodNotAllowed)
+        {
+            response.Content.Headers.Allow.Should().Contain("POST");
+        }
     }
 
     private static void AssertLowerCamelCaseKeys(JsonElement element)

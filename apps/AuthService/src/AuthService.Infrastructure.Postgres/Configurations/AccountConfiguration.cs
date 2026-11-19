@@ -12,10 +12,20 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
 
     public void Configure(EntityTypeBuilder<Account> builder)
     {
-        builder.ToTable("accounts", table => table.HasCheckConstraint(
-            "ck_accounts_login_lowercase", """login = lower(login COLLATE "C")"""));
+        builder.ToTable(
+            "accounts",
+            table =>
+                table.HasCheckConstraint(
+                    "ck_accounts_login_lowercase",
+                    """login = lower(login COLLATE "C")"""));
+
         builder.HasKey(account => account.Id);
-        builder.Property(account => account.Id).HasColumnName("id").ValueGeneratedNever();
+
+        builder.Property(account => account.Id)
+            .HasColumnName("id")
+            .ValueGeneratedNever();
+
+        // EF Core 10 cannot index complex properties; the migration creates the unique login index.
         builder.ComplexProperty(account => account.Login, login =>
         {
             login.Property(value => value.Value)
@@ -24,13 +34,30 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
                 .IsRequired()
                 .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         });
-        // EF Core 10 cannot index complex properties; the migration creates the unique login index.
-        builder.ComplexProperty(account => account.FirstName, name =>
-            name.Property(value => value.Value).HasColumnName("first_name").IsRequired());
-        builder.ComplexProperty(account => account.LastName, name =>
-            name.Property(value => value.Value).HasColumnName("last_name").IsRequired());
-        builder.Property(account => account.PasswordHash).HasColumnName("password_hash").IsRequired();
-        builder.Property(account => account.Role).HasColumnName("role").HasConversion<string>().IsRequired();
-        builder.Property(account => account.State).HasColumnName("state").HasConversion<string>().IsRequired();
+
+        builder.ComplexProperty(account => account.Name, name =>
+        {
+            name.Property(value => value.FirstName)
+                .HasColumnName("first_name")
+                .IsRequired();
+
+            name.Property(value => value.LastName)
+                .HasColumnName("last_name")
+                .IsRequired();
+        });
+
+        builder.Property(account => account.PasswordHash)
+            .HasColumnName("password_hash")
+            .IsRequired();
+
+        builder.Property(account => account.Role)
+            .HasColumnName("role")
+            .HasConversion<string>()
+            .IsRequired();
+
+        builder.Property(account => account.State)
+            .HasColumnName("state")
+            .HasConversion<string>()
+            .IsRequired();
     }
 }

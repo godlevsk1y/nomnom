@@ -63,6 +63,9 @@ Operations without business data return a successful Envelope with an acknowledg
 Do not return HTTP 204 for these API operations because HTTP 204 cannot carry an Envelope body.
 Preserve meaningful HTTP status codes and headers, including `WWW-Authenticate` and `Retry-After` where required.
 Transport status and Envelope error classification must agree.
+ASP.NET transport rejections preserve HTTP 405, 413, and 415 and use the generic `BadRequest` classification.
+Typed adapters accept these combinations; malformed JSON remains HTTP 400 with `Validation`.
+HTTP 405 retains the `Allow` header.
 
 ### Shared 1.1.0 usage
 

@@ -12,10 +12,8 @@ public class RegisterAccountValidator : AbstractValidator<RegisterAccountCommand
 {
     public RegisterAccountValidator()
     {
-        RuleFor(command => command.FirstName)
-            .MustBeValueObject(value => PersonalName.Create(value, nameof(RegisterAccountCommand.FirstName)));
-        RuleFor(command => command.LastName)
-            .MustBeValueObject(value => PersonalName.Create(value, nameof(RegisterAccountCommand.LastName)));
+        RuleFor(command => command)
+            .MustBeValueObject(command => Name.Create(command.FirstName, command.LastName));
         RuleFor(command => command.Login).MustBeValueObject(Login.Create);
         RuleFor(command => command.Password).Custom((password, context) =>
         {

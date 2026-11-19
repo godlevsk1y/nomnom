@@ -82,7 +82,8 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
 
         return (error.Type, (int)status) switch
         {
-            (ErrorType.Validation or ErrorType.BadRequest or ErrorType.Domain, 400) => true,
+            (ErrorType.Validation or ErrorType.Domain, 400) => true,
+            (ErrorType.BadRequest, 400 or 405 or 413 or 415) => true,
             (ErrorType.Unauthorized, 401) => true,
             (ErrorType.Forbidden, 403) => true,
             (ErrorType.NotFound, 404) => true,

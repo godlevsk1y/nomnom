@@ -44,8 +44,7 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
         }
 
         var account = Account.Create(Login.Create(command.Login).Value,
-            PersonalName.Create(command.FirstName, nameof(command.FirstName)).Value,
-            PersonalName.Create(command.LastName, nameof(command.LastName)).Value, Enum.Parse<AccountRole>(command.Role!));
+            Name.Create(command.FirstName, command.LastName).Value, Enum.Parse<AccountRole>(command.Role!));
         account.SetPasswordHash(_passwordHasher.HashPassword(account, command.Password!));
         await _accountsRepository.AddAsync(account, cancellationToken);
 
@@ -56,7 +55,7 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
         }
 
         LogAccountRegistered(account.Id);
-        return new AccountDto(account.Id, account.Login.Value, account.FirstName.Value, account.LastName.Value,
+        return new AccountDto(account.Id, account.Login.Value, account.Name.FirstName, account.Name.LastName,
             account.Role.ToString(), account.State.ToString());
     }
 

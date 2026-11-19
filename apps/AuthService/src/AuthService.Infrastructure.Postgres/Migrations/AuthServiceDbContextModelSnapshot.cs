@@ -44,26 +44,6 @@ namespace AuthService.Infrastructure.Postgres.Migrations
                         .HasColumnType("text")
                         .HasColumnName("state");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "FirstName", "AuthService.Domain.Models.Account.FirstName#PersonalName", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("Value")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("first_name");
-                        });
-
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "LastName", "AuthService.Domain.Models.Account.LastName#PersonalName", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("Value")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("last_name");
-                        });
-
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Login", "AuthService.Domain.Models.Account.Login#Login", b1 =>
                         {
                             b1.IsRequired();
@@ -73,6 +53,21 @@ namespace AuthService.Infrastructure.Postgres.Migrations
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)")
                                 .HasColumnName("login");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "AuthService.Domain.Models.Account.Name#Name", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("FirstName")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("first_name");
+
+                            b1.Property<string>("LastName")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("last_name");
                         });
 
                     b.HasKey("Id");

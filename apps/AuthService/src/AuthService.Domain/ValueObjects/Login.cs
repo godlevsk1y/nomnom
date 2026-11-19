@@ -15,14 +15,14 @@ public sealed partial record Login
 
     public static Result<Login, Error> Create(string? value)
     {
-        value = value?.Trim().ToLowerInvariant();
+        value = value?.Trim();
         if (string.IsNullOrEmpty(value) || value.Length is < MinLength or > MaxLength || !AllowedCharacters().IsMatch(value))
         {
             return Error.Validation(new ErrorMessage("account.login.invalid",
                 "Логин должен содержать 5–50 латинских букв, цифр или символов _, -, .", nameof(Account.Login)));
         }
 
-        return new Login(value);
+        return new Login(value.ToLowerInvariant());
     }
 
     [GeneratedRegex(@"\A[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant)]
