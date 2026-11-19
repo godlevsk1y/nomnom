@@ -63,45 +63,70 @@ Do not return HTTP 204 for these API operations because HTTP 204 cannot carry an
 Preserve meaningful HTTP status codes and headers, including `WWW-Authenticate` and `Retry-After` where required.
 Transport status and Envelope error classification must agree.
 
-### Shared API compatibility
+### Shared 1.1.0 usage
 
-The central pin, `Godleback.Shared.Framework` 1.0.1, does not satisfy the shared response and client requirements.
-Its package metadata identifies source commit `373b4d4c67260bd8a0c7219693aec32bd6875b71` in godleback-shared.
-The following API details describe that version, rather than guarantees about future releases.
+The owner published Shared 1.1.0 with the required authentication, authorization, rate-limit, and service-unavailability errors.
+The inspected `v1.1.0` tag points to commit `caacb91ce1bcc3ab4b85efe59dbfe010f5654048` in godleback-shared.
+Use the following factories when returning expected failures through `EndpointResults.Error`.
 
-| Boundary | Version 1.0.1 behavior | Required support |
-| --- | --- | --- |
-| Endpoint results | `EndpointResults.Ok<T>` and `Created<T>` return `IResult` with an Envelope. No concrete `EndpointResult` type exists. | Keep the factory convention; no NomNom wrapper is needed. |
-| Error statuses | `EndpointResults.Error` maps validation, bad-request, and domain errors to 400; not-found to 404; conflict to 409; other errors to 500. | Shared-supported error classifications and mappings for 401, 403, 429, and 503, preserving 400 and 409. |
-| Required headers | ASP.NET Core callers can set response headers; the factory has no challenge or retry-delay parameters. | Verify that the mapped responses preserve `WWW-Authenticate` for challenges and `Retry-After` for rate limits. A new header API is not required. |
-| Acknowledgement | `Ok<T>(acknowledgementDto)` produces HTTP 200 with a non-null result that the helper can unwrap. `NoContent()` produces bodyless HTTP 204. | Use an explicit acknowledgement DTO with `Ok<T>`; do not use `NoContent()` for application operations. |
-| Client dependencies | Both Envelope types and `UnwrapEnvelopeAsync<T>` belong to Framework, which references `Microsoft.AspNetCore.App`. | Publish one client-neutral Envelope contract and HTTP helper usable by Contracts and Desktop. |
-| HTTP unwrapping | The helper preserves deserialized remote errors and rethrows cancellation. It translates malformed bodies, absent results, and other exceptions to an internal error. | Distinguish invalid responses from remote business errors and body transport failures, while preserving caller cancellation. |
+| Error factory | HTTP status |
+| --- | --- |
+| `Error.Validation`, `Error.BadRequest`, `Error.Domain` | 400 |
+| `Error.Unauthorized` | 401 |
+| `Error.Forbidden` | 403 |
+| `Error.NotFound` | 404 |
+| `Error.Conflict` | 409 |
+| `Error.TooManyRequests` | 429 |
+| `Error.Internal`, `Error.Failure` | 500 |
+| `Error.ServiceUnavailable` | 503 |
 
-Sources: [endpoint factory](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Results/EndpointResults.cs),
-[error classifications](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Kernel/Errors/ErrorType.cs),
-[Envelope types](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Results/Envelope.cs),
-[HTTP helper](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Extensions/HttpResponseMessageExtensions.cs),
-and [Framework dependencies](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Godleback.Shared.Framework.csproj).
+The four new factories have matching `ErrorType` values and preserve the existing Envelope response format.
+Use `Error.Unauthorized` for invalid credentials or sessions and `Error.Forbidden` for insufficient permissions.
+Use `Error.TooManyRequests` for rate-limit rejections and `Error.ServiceUnavailable` when a required service cannot be reached.
+Keep service-specific error codes and messages in the owning service.
 
-The Shared library owner must supply the missing error mappings and client-neutral response boundary.
-The client-neutral helper must expose decoding failures distinctly, or accept the caller's invalid-response error.
+`EndpointResults.Ok<T>` and `Created<T>` still return `IResult` with an Envelope; no concrete `EndpointResult` type exists.
+Use `Ok<T>(acknowledgementDto)` for successful operations without business data.
+`NoContent()` still produces bodyless HTTP 204 and does not satisfy the application response convention.
+Set `WWW-Authenticate` for authentication challenges and `Retry-After` for rate-limit rejections in the ASP.NET Core caller.
+The error factory maps status codes but does not add these headers.
+
+Sources at the inspected release commit: [error factories](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Kernel/Errors/Error.cs),
+[error classifications](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Kernel/Errors/ErrorType.cs),
+and [endpoint factory](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Framework/Results/EndpointResults.cs).
+
+### Remaining client compatibility requirements
+
+Version 1.1.0 supplies the missing error mappings, but its response types and HTTP helper still require further library work.
+Both [Envelope types](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Framework/Results/Envelope.cs)
+and [UnwrapEnvelopeAsync](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Framework/Extensions/HttpResponseMessageExtensions.cs)
+remain in Framework, which [references ASP.NET Core](https://github.com/godlevsk1y/godleback-shared/blob/caacb91ce1bcc3ab4b85efe59dbfe010f5654048/Godleback.Shared.Framework/Godleback.Shared.Framework.csproj).
+The helper preserves deserialized remote errors and rethrows cancellation.
+It still translates malformed bodies, absent results, and other exceptions into an internal error.
+These outcomes do not distinguish invalid responses from failures during body transport.
+
+The Shared library owner must supply one client-neutral Envelope contract and HTTP helper for Contracts and Desktop.
+The helper must expose decoding failures distinctly, or accept the caller's invalid-response error.
 It must leave network failures and timeouts distinguishable to the typed adapter, including failures during body reading.
 The adapter then supplies service-specific communication errors under the existing typed HTTP pattern.
 Moving Envelope and its helper must retain one contract shared with backend response construction.
 Do not copy these types into NomNom or add Framework to Contracts or Desktop.
-
-Keep [prerequisite #54](https://github.com/godlevsk1y/nomnom/issues/54) open until a compatible package is available and adopted.
-Do not implement authentication features to demonstrate compatibility or change the Shared source in this repository.
 Shared library changes belong to the library owner under the [existing package rules](development-foundation.md#shared-libraries).
 
-When the owner supplies a candidate release, inspect its package metadata and public API against every row above.
-Pin the compatible package versions centrally and add references only where their layer needs them.
+### Package adoption
+
+NomNom still pins `Godleback.Shared.Framework` 1.0.1 in `Directory.Packages.props`; this documentation update does not adopt 1.1.0.
+The release API description above comes from source inspection, not a restored-package or application-runtime check.
+The [dependency-adoption specification](https://github.com/godlevsk1y/nomnom/issues/54) defines the required consumer checks.
+
+Inspect candidate package metadata and public APIs before adopting a release.
+Pin exact versions centrally and add references only where their layer needs them.
 Keep Contracts independent of Domain, Core, Infrastructure.Postgres, and ASP.NET Core.
 Verify that Desktop's resolved dependency graph has no `Microsoft.AspNetCore.App` requirement.
 Build AuthService, CatalogService, FileService, and Desktop after adoption.
-Record the selected versions, actual build results, header checks, transport checks, and remaining limitations in the implementation PR.
-Build success alone does not establish response or transport behavior.
+Verify error status codes, acknowledgement bodies, required headers, and transport behavior.
+Record selected versions, actual build results, behavior checks, and remaining limitations in the implementation PR.
+Do not add authentication features solely to demonstrate package compatibility.
 
 ## Contracts/Communication
 
@@ -138,7 +163,7 @@ Do not automatically retry writes whose outcome may already have been committed.
 
 Contracts interfaces, DTOs, and transport dependencies must remain usable by Desktop.
 The examples reference historical `Shared.*` namespaces; adapt them to the selected `Godleback.Shared.*` packages.
-The examples' `UnwrapEnvelopeAsync` helper currently belongs to `Godleback.Shared.Framework`, which depends on ASP.NET Core.
+In Shared 1.1.0, the examples' `UnwrapEnvelopeAsync` helper still belongs to `Godleback.Shared.Framework`, which depends on ASP.NET Core.
 Do not introduce that backend-only dependency into Desktop through a Contracts reference.
 Resolve reusable client-neutral Envelope types and HTTP helpers in Shared before sharing that implementation with Desktop.
 Avoid duplicate Envelope definitions or an ASP.NET Core dependency in Desktop as a workaround.
