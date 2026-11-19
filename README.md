@@ -12,6 +12,7 @@ All three services include health checks and shared logging; product operations 
 - [FileService startup](apps/FileService/README.md)
 - [Standalone Desktop startup](apps/Desktop/README.md)
 - [Application layout and architecture conventions](docs/development-foundation.md)
+- [Backend feature requirements](docs/backend-development.md)
 - [Customer requirements](requirements.md)
 - [First-version requirements](docs/first-version.md)
 - [Domain vocabulary](GLOSSARY.md)
