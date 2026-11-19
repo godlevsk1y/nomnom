@@ -15,12 +15,12 @@ public static class AuthServiceExtensions
             .Validate(
                 static options =>
                     options.BaseAddress is { IsAbsoluteUri: true, Scheme: "http" or "https" },
-                "AuthServiceOptions:BaseAddress must be an absolute HTTP(S) URL.")
+                $"{nameof(AuthServiceOptions)}:{nameof(AuthServiceOptions.BaseAddress)} must be an absolute HTTP(S) URL.")
             .Validate(
                 static options =>
                     options.Timeout > TimeSpan.Zero
                     && options.Timeout <= TimeSpan.FromMilliseconds(int.MaxValue),
-                "AuthServiceOptions:Timeout must be positive and no greater than 2147483647 milliseconds")
+                $"{nameof(AuthServiceOptions)}:{nameof(AuthServiceOptions.Timeout)} must be positive and no greater than 2147483647 milliseconds")
             .ValidateOnStart();
 
         services.AddHttpClient<IAuthServiceCommunication, HttpCommunicationService>(

@@ -52,6 +52,7 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - A login must contain 5–50 characters: Latin letters, digits, `_`, `-`, or `.`.
 - Login comparison ignores case during registration and sign-in; `Chef01` and `chef01` identify the same login.
 - The system trims surrounding login whitespace before validation during registration and sign-in.
+- Registration stores and returns the login in lowercase.
 - A login cannot change after registration.
 - A deleted Account reserves its login until permanent deletion.
 - After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.

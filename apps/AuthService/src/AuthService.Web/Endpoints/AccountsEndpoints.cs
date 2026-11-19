@@ -12,7 +12,7 @@ public static class AccountsEndpoints
     {
         app.MapPost("/auth/register", async (
             RegisterAccountRequest request,
-            ICommandHandler<RegisterAccountCommand, RegisteredAccount> handler,
+            ICommandHandler<RegisterAccountCommand, AccountDto> handler,
             CancellationToken cancellationToken) =>
         {
             var command = new RegisterAccountCommand(request.FirstName, request.LastName, request.Login,
@@ -23,9 +23,7 @@ public static class AccountsEndpoints
                 return EndpointResults.Error(result.Error);
             }
 
-            var account = result.Value;
-            return EndpointResults.Created(string.Empty, new AccountDto(
-                account.Id, account.Login, account.FirstName, account.LastName, account.Role, account.State));
+            return EndpointResults.Created(string.Empty, result.Value);
         }).RequireRateLimiting(RegistrationRateLimitOptions.PolicyName);
         return app;
     }

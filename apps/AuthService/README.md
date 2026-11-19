@@ -7,6 +7,7 @@ Registration is the first implemented feature; sign-in, sessions, and Administra
 `Core/Features/Accounts/Commands/RegisterAccount` follows the owner's [DirectoryService feature style](https://github.com/godlevsk1y/not-crm/tree/main/backend/DirectoryService).
 Domain owns login, name, and password rules.
 Core validates commands and coordinates hashing and persistence through repository and Shared transaction interfaces.
+The command handler returns `AccountDto` directly; Web wraps that DTO without mapping it again.
 Infrastructure.Postgres owns EF mappings, migrations, repositories, and PostgreSQL error translation.
 Web maps HTTP contracts to commands through Minimal API.
 Contracts contains DTOs and the five-file typed communication pattern.
@@ -38,11 +39,16 @@ Registration returns no session, token, or cookie.
 | Login already reserved | HTTP 409 with `account.login.unavailable` |
 | Registration limit exceeded | HTTP 429 with an error Envelope and `Retry-After` in seconds |
 
-The database computes an uppercase login using PostgreSQL's `C` collation and enforces an unfiltered unique index.
+The Login value object trims surrounding whitespace and stores the login in invariant lowercase.
+EF maps Login and personal-name value objects through `ComplexProperty` into string columns.
+The database stores one login column and enforces an unfiltered unique index on it.
+A check constraint requires lowercase logins, including writes made outside the application.
+EF Core 10 cannot configure indexes over complex properties; the migration creates this index explicitly, following DirectoryService.
 Deleted Accounts therefore retain their login reservation.
 The domain provides no login mutation method; EF rejects login changes after saving.
 Identity `PasswordHasher<Account>` stores only salted password hashes.
 The response never contains the hash or submitted credentials.
+JSON property names use lowerCamelCase, including nested Envelope and validation-error properties.
 
 `RegistrationRateLimitOptions:PermitLimit` defaults to 5; `RegistrationRateLimitOptions:Window` defaults to `00:01:00`.
 Both settings require positive values and validate at startup.
@@ -163,7 +169,10 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The `CreateAccounts` migration creates the Account table and its case-insensitive login uniqueness constraint.
+The `CreateAccounts` migration creates the Account table.
+`UseCanonicalLogin` converts existing logins to lowercase, removes the computed normalization column, and creates a unique index on login.
+It preserves Account identities, names, password hashes, roles, and states.
+Downgrading restores the previous column and index, but retains lowercase login spelling.
 The migration container applies it before Web starts.
 Repeated bundle execution uses EF migration history and preserves Account data.
 Rolling back this migration drops the Account table and its data.

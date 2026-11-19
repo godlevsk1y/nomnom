@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AuthService.Core;
 using AuthService.Infrastructure.Postgres;
 using AuthService.Web.Logging;
@@ -21,6 +22,11 @@ public static class DependencyInjectionExtensions
         services.AddSerilogLogging(configuration);
 
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.SerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+        });
         services.AddOpenApi();
         services.AddRegistrationRateLimit(configuration);
         services.AddHealthCheckEndpoints(configuration);
@@ -40,7 +46,7 @@ public static class DependencyInjectionExtensions
             .Enrich.FromLogContext()
             .Enrich.With<SourceNameEnricher>()
             .Enrich.WithExceptionDetails()
-            .Enrich.WithProperty("ServiceName", "AuthService"),
+            .Enrich.WithProperty("ServiceName", nameof(AuthService)),
             preserveStaticLogger: true
         );
 

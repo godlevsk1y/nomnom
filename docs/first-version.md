@@ -477,6 +477,7 @@ Processing order determines the result; simultaneous arrival does not guarantee 
 
 An Account's login cannot change after registration.
 The system trims surrounding login whitespace before validation during registration and sign-in.
+Registration stores and returns the login in lowercase.
 The [customer requirements](../requirements.md#registration-and-sign-in) define login length, allowed characters, and case-insensitive comparison.
 A deleted Account reserves its login until permanent deletion.
 After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.

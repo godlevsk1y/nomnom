@@ -17,6 +17,7 @@ For a query with expected business errors, use `Result<TDto, Error>` as its hand
 `IQueryHandler` permits that response type through its generic parameter.
 
 Commands coordinate domain rules and transactional changes through Core and Infrastructure.Postgres.
+Command handlers return response DTOs from Contracts directly; Web adds the HTTP status and Shared Envelope.
 Keep business invariants in the owning service's domain model.
 EF Core retains responsibility for schema migrations and transactional command persistence.
 

@@ -7,7 +7,10 @@ using AuthService.Contracts.Communication.Http;
 using AuthService.Domain.Models;
 using AuthService.Domain.ValueObjects;
 using AuthService.Infrastructure.Postgres;
+using AuthService.Infrastructure.Postgres.Migrations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using FluentAssertions;
@@ -46,10 +49,16 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        body.RootElement.EnumerateObject().Select(property => property.Name).Should()
+            .BeEquivalentTo(["result", "error", "isError", "timeGenerated"]);
         var result = body.RootElement.GetProperty("result");
+        result.EnumerateObject().Select(property => property.Name).Should()
+            .BeEquivalentTo(["id", "login", "firstName", "lastName", "role", "state"]);
         result.GetProperty("id").GetGuid().Should().NotBeEmpty();
-        result.GetProperty("login").GetString().Should().Be("Chef01");
+        result.GetProperty("login").GetString().Should().Be("chef01");
         result.GetProperty("firstName").GetString().Should().Be("Анна");
         result.GetProperty("lastName").GetString().Should().Be("Иванова");
         result.GetProperty("role").GetString().Should().Be("Chef");
@@ -60,32 +69,33 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         result.TryGetProperty("password", out _).Should().BeFalse();
         result.TryGetProperty("passwordHash", out _).Should().BeFalse();
     }
+
     [Theory]
-    [InlineData("FirstName", null)]
-    [InlineData("FirstName", "")]
-    [InlineData("FirstName", "   ")]
-    [InlineData("LastName", null)]
-    [InlineData("LastName", "")]
-    [InlineData("LastName", "   ")]
-    [InlineData("Login", null)]
-    [InlineData("Login", "")]
-    [InlineData("Login", "   ")]
-    [InlineData("Login", "abcd")]
-    [InlineData("Login", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
-    [InlineData("Login", "шеф01")]
-    [InlineData("Login", "chef 01")]
-    [InlineData("Login", "chef/01")]
-    [InlineData("Login", "chef01\nextra")]
-    [InlineData("Password", null)]
-    [InlineData("Password", "")]
-    [InlineData("Password", "A1!ab")]
-    [InlineData("Password", "secret1!")]
-    [InlineData("Password", "Secret!!")]
-    [InlineData("Password", "Secret12")]
-    [InlineData("Password", "Secret1&")]
-    [InlineData("PasswordConfirmation", null)]
-    [InlineData("PasswordConfirmation", "")]
-    [InlineData("PasswordConfirmation", "Secret2!")]
+    [InlineData(nameof(RegisterAccountRequest.FirstName), null)]
+    [InlineData(nameof(RegisterAccountRequest.FirstName), "")]
+    [InlineData(nameof(RegisterAccountRequest.FirstName), "   ")]
+    [InlineData(nameof(RegisterAccountRequest.LastName), null)]
+    [InlineData(nameof(RegisterAccountRequest.LastName), "")]
+    [InlineData(nameof(RegisterAccountRequest.LastName), "   ")]
+    [InlineData(nameof(RegisterAccountRequest.Login), null)]
+    [InlineData(nameof(RegisterAccountRequest.Login), "")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "   ")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "abcd")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "шеф01")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "chef 01")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "chef/01")]
+    [InlineData(nameof(RegisterAccountRequest.Login), "chef01\nextra")]
+    [InlineData(nameof(RegisterAccountRequest.Password), null)]
+    [InlineData(nameof(RegisterAccountRequest.Password), "")]
+    [InlineData(nameof(RegisterAccountRequest.Password), "A1!ab")]
+    [InlineData(nameof(RegisterAccountRequest.Password), "secret1!")]
+    [InlineData(nameof(RegisterAccountRequest.Password), "Secret!!")]
+    [InlineData(nameof(RegisterAccountRequest.Password), "Secret12")]
+    [InlineData(nameof(RegisterAccountRequest.Password), "Secret1&")]
+    [InlineData(nameof(RegisterAccountRequest.PasswordConfirmation), null)]
+    [InlineData(nameof(RegisterAccountRequest.PasswordConfirmation), "")]
+    [InlineData(nameof(RegisterAccountRequest.PasswordConfirmation), "Secret2!")]
     public async Task Invalid_registration_returns_field_errors_without_reserving_the_login(string field, string? value)
     {
         var request = ValidRequest();
@@ -94,7 +104,10 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        AssertLowerCamelCaseKeys(body.RootElement);
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("messages").EnumerateArray()
             .Should().Contain(message => message.GetProperty("invalidField").GetString() == field);
@@ -108,9 +121,11 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     public async Task Registration_assigns_the_requested_public_role(string role)
     {
         var request = ValidRequest();
-        request["Role"] = role;
+        request[nameof(RegisterAccountRequest.Role)] = role;
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         body.RootElement.GetProperty("result").GetProperty("role").GetString().Should().Be(role);
     }
@@ -127,12 +142,14 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     public async Task Registration_rejects_unavailable_roles(string? role)
     {
         var request = ValidRequest();
-        request["Role"] = role;
+        request[nameof(RegisterAccountRequest.Role)] = role;
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         body.RootElement.GetProperty("error").GetProperty("messages").EnumerateArray()
-            .Should().Contain(message => message.GetProperty("invalidField").GetString() == "Role");
+            .Should().Contain(message => message.GetProperty("invalidField").GetString() == nameof(RegisterAccountRequest.Role));
     }
 
     [Fact]
@@ -141,7 +158,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         using var created = await _client.PostAsJsonAsync("/auth/register", ValidRequest(), TestContext.Current.CancellationToken);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var duplicate = ValidRequest();
-        duplicate["Login"] = "  cHeF01  ";
+        duplicate[nameof(RegisterAccountRequest.Login)] = "  cHeF01  ";
         using var response = await _client.PostAsJsonAsync("/auth/register", duplicate, TestContext.Current.CancellationToken);
         await AssertLoginUnavailableAsync(response);
     }
@@ -151,7 +168,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         var first = ValidRequest();
         var second = ValidRequest();
-        second["Login"] = "cHeF01";
+        second[nameof(RegisterAccountRequest.Login)] = "cHeF01";
         var responses = await Task.WhenAll(
             _client.PostAsJsonAsync("/auth/register", first, TestContext.Current.CancellationToken),
             _client.PostAsJsonAsync("/auth/register", second, TestContext.Current.CancellationToken));
@@ -173,7 +190,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
         var account = Account.Create(Login.Create("Chef01").Value,
-            PersonalName.Create("Анна", "FirstName").Value, PersonalName.Create("Иванова", "LastName").Value,
+            PersonalName.Create("Анна", nameof(RegisterAccountRequest.FirstName)).Value, PersonalName.Create("Иванова", nameof(RegisterAccountRequest.LastName)).Value,
             AccountRole.Chef);
         account.SetPasswordHash("seed-only-not-a-credential");
         db.Accounts.Add(account);
@@ -181,7 +198,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var request = ValidRequest();
-        request["Login"] = "  CHEF01  ";
+        request[nameof(RegisterAccountRequest.Login)] = "  CHEF01  ";
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
         await AssertLoginUnavailableAsync(response);
     }
@@ -189,7 +206,10 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     private static async Task AssertLoginUnavailableAsync(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        AssertLowerCamelCaseKeys(body.RootElement);
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("messages")[0].GetProperty("code")
             .GetString().Should().Be("account.login.unavailable");
@@ -208,7 +228,10 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         response.Headers.RetryAfter.Should().NotBeNull();
         response.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero).And.BeLessThanOrEqualTo(TimeSpan.FromMinutes(1));
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        AssertLowerCamelCaseKeys(body.RootElement);
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("type").GetString().Should().Be("TooManyRequests");
         using var otherClient = _factory.CreateRegistrationClient();
@@ -227,7 +250,10 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         using var response = await _client.PostAsync("/auth/register", content, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        AssertLowerCamelCaseKeys(body.RootElement);
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("type").GetString().Should().Be("Validation");
     }
@@ -242,9 +268,9 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     public async Task Registration_accepts_login_boundaries_and_each_password_symbol(string login, string password)
     {
         var request = ValidRequest();
-        request["Login"] = login;
-        request["Password"] = password;
-        request["PasswordConfirmation"] = password;
+        request[nameof(RegisterAccountRequest.Login)] = login;
+        request[nameof(RegisterAccountRequest.Password)] = password;
+        request[nameof(RegisterAccountRequest.PasswordConfirmation)] = password;
         using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
@@ -254,8 +280,8 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["AuthServiceOptions:BaseAddress"] = "http://localhost/",
-            ["AuthServiceOptions:Timeout"] = "00:00:10",
+            [$"{nameof(AuthServiceOptions)}:{nameof(AuthServiceOptions.BaseAddress)}"] = "http://localhost/",
+            [$"{nameof(AuthServiceOptions)}:{nameof(AuthServiceOptions.Timeout)}"] = "00:00:10",
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -270,16 +296,56 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         var registered = await communication.RegisterAccountAsync(request, TestContext.Current.CancellationToken);
         registered.IsSuccess.Should().BeTrue();
         registered.Value.Id.Should().NotBeEmpty();
+        registered.Value.Login.Should().Be("chef01");
         registered.Value.Role.Should().Be("Manager");
         var duplicate = await communication.RegisterAccountAsync(request, TestContext.Current.CancellationToken);
         duplicate.IsFailure.Should().BeTrue();
         duplicate.Error.Messages.Should().ContainSingle(message => message.Code == "account.login.unavailable");
     }
 
+    [Fact]
+    public async Task An_existing_login_remains_reserved_after_the_canonical_login_migration()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(nameof(CreateAccounts), TestContext.Current.CancellationToken);
+        var accountId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO accounts (id, login, password_hash, first_name, last_name, role, state)
+            VALUES ({accountId}, {"LegacyChef"}, {"seed-only-not-a-credential"}, {"Анна"}, {"Иванова"}, {"Chef"}, {"Deleted"});
+            """, TestContext.Current.CancellationToken);
+        await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var request = ValidRequest();
+        request[nameof(RegisterAccountRequest.Login)] = "  LEGACYCHEF  ";
+        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+
+        await AssertLoginUnavailableAsync(response);
+    }
+
+    private static void AssertLowerCamelCaseKeys(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                property.Name.Should().MatchRegex("^[a-z][a-zA-Z0-9]*$");
+                AssertLowerCamelCaseKeys(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray()) AssertLowerCamelCaseKeys(item);
+        }
+    }
+
     private static Dictionary<string, string?> ValidRequest() => new()
     {
-        ["FirstName"] = "Анна", ["LastName"] = "Иванова", ["Login"] = "Chef01",
-        ["Password"] = "Secret1!", ["PasswordConfirmation"] = "Secret1!",
+        [nameof(RegisterAccountRequest.FirstName)] = "Анна",
+        [nameof(RegisterAccountRequest.LastName)] = "Иванова",
+        [nameof(RegisterAccountRequest.Login)] = "Chef01",
+        [nameof(RegisterAccountRequest.Password)] = "Secret1!",
+        [nameof(RegisterAccountRequest.PasswordConfirmation)] = "Secret1!",
     };
-
 }

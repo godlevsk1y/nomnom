@@ -84,12 +84,13 @@ Domain contains the domain model and its validity rules; Core coordinates busine
 | Project suffix | Allowed references within its microservice |
 | --- | --- |
 | Domain | None. |
-| Core | Domain. |
+| Core | Domain and Contracts. |
 | Infrastructure.Postgres | Core and Domain. |
 | Web | Core, Infrastructure.Postgres, and Contracts. |
 | Contracts | None. |
 
 Web maps transport DTOs to use-case inputs and composes application dependencies.
+Command handlers return response DTOs from Contracts directly, as required by [ADR-0018](adr/0018-handlers-return-contract-dtos.md).
 Other applications may reference a microservice's Contracts project rather than its internal layers.
 Web uses Minimal API with endpoints grouped by functionality under `Web/Endpoints/`.
 Each endpoint group provides its own registration method, called through application setup from `Program.cs`.

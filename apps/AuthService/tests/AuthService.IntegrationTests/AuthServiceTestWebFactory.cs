@@ -24,7 +24,7 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:AuthServiceDbContext", _postgres.GetConnectionString());
+        builder.UseSetting($"ConnectionStrings:{nameof(AuthServiceDbContext)}", _postgres.GetConnectionString());
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<AuthServiceDbContext>>();

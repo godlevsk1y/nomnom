@@ -1,4 +1,5 @@
 using AuthService.Core.Features.Accounts;
+using AuthService.Infrastructure.Postgres.Configurations;
 using Godleback.Shared.Kernel.Errors;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -14,7 +15,7 @@ internal static class PostgresExceptionMapper
             InnerException: PostgresException
             {
                 SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: "uq_accounts_normalized_login",
+                ConstraintName: AccountConfiguration.LoginUniqueIndexName,
             },
         } => AccountErrors.LoginUnavailable(),
         _ => null,

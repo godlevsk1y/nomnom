@@ -1,3 +1,4 @@
+using AuthService.Contracts.Accounts;
 using AuthService.Domain.Models;
 using AuthService.Domain.ValueObjects;
 using CSharpFunctionalExtensions;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AuthService.Core.Features.Accounts.Commands.RegisterAccount;
 
-public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCommand, RegisteredAccount>
+public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCommand, AccountDto>
 {
     private readonly IAccountsRepository _accountsRepository;
     private readonly ITransactionManager _transactionManager;
@@ -33,7 +34,7 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
         _validator = validator;
     }
 
-    public async Task<Result<RegisteredAccount, Error>> Handle(
+    public async Task<Result<AccountDto, Error>> Handle(
         RegisterAccountCommand command, CancellationToken cancellationToken)
     {
         var validationResult = await _validator.ValidateAsync(command, cancellationToken);
@@ -55,7 +56,7 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
         }
 
         LogAccountRegistered(account.Id);
-        return new RegisteredAccount(account.Id, account.Login.Value, account.FirstName.Value, account.LastName.Value,
+        return new AccountDto(account.Id, account.Login.Value, account.FirstName.Value, account.LastName.Value,
             account.Role.ToString(), account.State.ToString());
     }
 

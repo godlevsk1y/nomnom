@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using AuthService.Domain.Models;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Kernel.Errors;
 
@@ -14,11 +15,11 @@ public sealed partial record Login
 
     public static Result<Login, Error> Create(string? value)
     {
-        value = value?.Trim();
+        value = value?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(value) || value.Length is < MinLength or > MaxLength || !AllowedCharacters().IsMatch(value))
         {
             return Error.Validation(new ErrorMessage("account.login.invalid",
-                "Логин должен содержать 5–50 латинских букв, цифр или символов _, -, .", "Login"));
+                "Логин должен содержать 5–50 латинских букв, цифр или символов _, -, .", nameof(Account.Login)));
         }
 
         return new Login(value);
