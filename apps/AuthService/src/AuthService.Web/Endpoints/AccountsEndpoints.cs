@@ -3,6 +3,7 @@ using AuthService.Core.Features.Accounts.Commands.RegisterAccount;
 using AuthService.Web.Configuration;
 using Godleback.Shared.Core.Abstractions;
 using Godleback.Shared.Framework.Results;
+using Microsoft.AspNetCore.Mvc;
 
 namespace AuthService.Web.Endpoints;
 
@@ -16,12 +17,19 @@ public static class AccountsEndpoints
     }
 
     private static async Task<IResult> RegisterAccountAsync(
-        RegisterAccountRequest request,
-        ICommandHandler<RegisterAccountCommand, AccountDto> handler,
+        [FromBody] RegisterAccountRequest request,
+        [FromServices] ICommandHandler<RegisterAccountCommand, AccountDto> handler,
         CancellationToken cancellationToken)
     {
-        var command = new RegisterAccountCommand(request.FirstName, request.LastName, request.Login,
-            request.Password, request.PasswordConfirmation, request.Role);
+        var command = new RegisterAccountCommand(
+            request.FirstName, 
+            request.LastName, 
+            request.Login,
+            request.Password,
+            request.PasswordConfirmation,
+            request.Role
+        
+        );
         var result = await handler.Handle(command, cancellationToken);
         if (result.IsFailure)
         {

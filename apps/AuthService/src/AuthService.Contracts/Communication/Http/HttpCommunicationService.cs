@@ -26,7 +26,7 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
         try
         {
             using var response = await _httpClient.PostAsJsonAsync("register", request, cancellationToken);
-            // Shared 1.1.0's helper hides body transport failures. Decode the same Shared Envelope directly.
+            
             var envelope = await response.Content.ReadFromJsonAsync<Envelope<AccountDto>>(cancellationToken);
             if (envelope is null)
             {
