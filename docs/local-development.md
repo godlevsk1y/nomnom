@@ -372,6 +372,26 @@ If execution is interrupted, inspect the remaining resources with the `nomnom-ac
 Remove only the interrupted test project's resources after confirming its project name.
 Do not treat unexecuted checks as successful.
 
+## Planned continuous integration
+
+These decisions describe the agreed CI scope; the GitHub Actions workflow is not implemented yet.
+One workflow will run for pull requests targeting `main` and pushes to `main`.
+
+The workflow will contain two independent jobs on GitHub-hosted Linux runners.
+
+| Job | Checks |
+| --- | --- |
+| Backend | Restore, build in `Release`, and run .NET tests for AuthService, CatalogService, and FileService, processing their solutions sequentially. |
+| PostgreSQL | Run only `python3 -m unittest discover -s infra/tests -p test_postgres.py -v`. |
+
+The backend job will use `GITHUB_TOKEN` with `packages: read` for the GitHub Packages feed.
+Each required package must grant Actions read access to the NomNom repository, as described under [NuGet packages](#nuget-packages).
+
+Application test projects do not exist yet; their absence is acceptable during initial setup.
+A successful .NET test command without test projects does not verify application behavior.
+
+Desktop CI remains open for a separate discussion.
+
 ## References
 
 - [Official PostgreSQL image: initialization and volume layout](https://hub.docker.com/_/postgres)
