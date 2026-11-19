@@ -18,7 +18,9 @@ Keep transactional session changes on the command side.
 Add `IAuthServiceCommunication` under `AuthService.Contracts/Communication/` and its typed HTTP implementation under `Communication/Http/`.
 Follow the [owner's communication examples](examples/http-communication/README.md) for errors, options, startup validation, DI registration, and Envelope unwrapping.
 Catalog and Photos use this interface for Accounts session validation.
-Resolve Shared's endpoint-result, status-mapping, and client-neutral HTTP-helper compatibility prerequisites before implementation.
+Use Shared 1.1.0's `Unauthorized`, `Forbidden`, `TooManyRequests`, and `ServiceUnavailable` errors through `EndpointResults.Error`.
+Adopt the required packages before using these errors; NomNom currently pins Framework 1.0.1.
+Resolve the remaining client-neutral Envelope and HTTP-helper requirements before sharing the typed client with Desktop.
 
 ## Confirmed decisions
 

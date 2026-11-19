@@ -44,7 +44,9 @@ Domain rules remain within their owning microservice.
 These package references preserve the existing restrictions on references between application projects.
 
 Use `Godleback.Shared.Framework` only on the backend while it depends on ASP.NET Core.
-If Desktop needs its HTTP helpers, consider a separate client package in godleback-shared before using those helpers.
+Shared 1.1.0 adds `Unauthorized`, `Forbidden`, `TooManyRequests`, and `ServiceUnavailable` errors with matching HTTP statuses.
+Its Envelope types and HTTP helper remain in Framework and still depend on ASP.NET Core.
+Contracts and Desktop require a client-neutral Shared package before using those types and helpers.
 
 Pin exact package versions centrally in `Directory.Packages.props`.
 Update versions through separate changes and verify the affected applications.
@@ -97,7 +99,8 @@ Query handlers and DTO types must follow the existing project dependency rules.
 Endpoints use the Shared endpoint-result convention and return Envelope bodies for successes and errors.
 Expected business failures use the Result Pattern.
 Contracts gains service-specific HTTP interfaces and typed clients under `Communication/`, following the [owner's examples](examples/http-communication/README.md).
-See the [backend feature requirements](backend-development.md) and [CQRS decision](adr/0017-cqrs-and-direct-sql-queries.md) for details and Shared compatibility prerequisites.
+See the [backend feature requirements](backend-development.md) for Shared 1.1.0 usage, remaining client requirements, and package-adoption checks.
+The [CQRS decision](adr/0017-cqrs-and-direct-sql-queries.md) records command and query responsibilities.
 
 ## Desktop structure
 
