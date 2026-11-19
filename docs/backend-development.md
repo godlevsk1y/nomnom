@@ -52,7 +52,8 @@ Caller-requested cancellation remains cancellation rather than a business error 
 
 ## Endpoint results and Envelope
 
-Endpoints must return the Shared endpoint-result abstraction requested by the owner as `EndpointResult`.
+Endpoints must use Shared's `EndpointResults` factory and return ASP.NET Core `IResult`.
+This is the library API for the owner's `EndpointResult` convention; NomNom must not define a competing `EndpointResult` wrapper.
 Use Shared's response construction and error mapping rather than defining competing response wrappers in NomNom.
 Every API success and error response must carry a Shared `Envelope` or `Envelope<T>` body.
 Middleware-generated responses, validation errors, authorization failures, rate-limit rejections, and unexpected application errors follow the same format.
@@ -64,15 +65,43 @@ Transport status and Envelope error classification must agree.
 
 ### Shared API compatibility
 
-The inspected godleback-shared source exposes an `EndpointResults` factory returning ASP.NET Core `IResult`.
-It does not currently expose a concrete `EndpointResult` return type.
-Confirm the selected package API before implementing the owner's required endpoint-result convention.
-If a concrete `EndpointResult` type is required, the Shared library owner must supply it.
+The central pin, `Godleback.Shared.Framework` 1.0.1, does not satisfy the shared response and client requirements.
+Its package metadata identifies source commit `373b4d4c67260bd8a0c7219693aec32bd6875b71` in godleback-shared.
+The following API details describe that version, rather than guarantees about future releases.
 
-The inspected factory does not map errors to HTTP 401, 403, 429, or 503.
-Its `NoContent()` method returns HTTP 204 without an Envelope.
-Implementation must supply the required Shared-supported response and status mappings instead of copying those incompatible behaviors.
+| Boundary | Version 1.0.1 behavior | Required support |
+| --- | --- | --- |
+| Endpoint results | `EndpointResults.Ok<T>` and `Created<T>` return `IResult` with an Envelope. No concrete `EndpointResult` type exists. | Keep the factory convention; no NomNom wrapper is needed. |
+| Error statuses | `EndpointResults.Error` maps validation, bad-request, and domain errors to 400; not-found to 404; conflict to 409; other errors to 500. | Shared-supported error classifications and mappings for 401, 403, 429, and 503, preserving 400 and 409. |
+| Required headers | ASP.NET Core callers can set response headers; the factory has no challenge or retry-delay parameters. | Verify that the mapped responses preserve `WWW-Authenticate` for challenges and `Retry-After` for rate limits. A new header API is not required. |
+| Acknowledgement | `Ok<T>(acknowledgementDto)` produces HTTP 200 with a non-null result that the helper can unwrap. `NoContent()` produces bodyless HTTP 204. | Use an explicit acknowledgement DTO with `Ok<T>`; do not use `NoContent()` for application operations. |
+| Client dependencies | Both Envelope types and `UnwrapEnvelopeAsync<T>` belong to Framework, which references `Microsoft.AspNetCore.App`. | Publish one client-neutral Envelope contract and HTTP helper usable by Contracts and Desktop. |
+| HTTP unwrapping | The helper preserves deserialized remote errors and rethrows cancellation. It translates malformed bodies, absent results, and other exceptions to an internal error. | Distinguish invalid responses from remote business errors and body transport failures, while preserving caller cancellation. |
+
+Sources: [endpoint factory](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Results/EndpointResults.cs),
+[error classifications](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Kernel/Errors/ErrorType.cs),
+[Envelope types](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Results/Envelope.cs),
+[HTTP helper](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Extensions/HttpResponseMessageExtensions.cs),
+and [Framework dependencies](https://github.com/godlevsk1y/godleback-shared/blob/373b4d4c67260bd8a0c7219693aec32bd6875b71/Godleback.Shared.Framework/Godleback.Shared.Framework.csproj).
+
+The Shared library owner must supply the missing error mappings and client-neutral response boundary.
+The client-neutral helper must expose decoding failures distinctly, or accept the caller's invalid-response error.
+It must leave network failures and timeouts distinguishable to the typed adapter, including failures during body reading.
+The adapter then supplies service-specific communication errors under the existing typed HTTP pattern.
+Moving Envelope and its helper must retain one contract shared with backend response construction.
+Do not copy these types into NomNom or add Framework to Contracts or Desktop.
+
+Keep [prerequisite #54](https://github.com/godlevsk1y/nomnom/issues/54) open until a compatible package is available and adopted.
+Do not implement authentication features to demonstrate compatibility or change the Shared source in this repository.
 Shared library changes belong to the library owner under the [existing package rules](development-foundation.md#shared-libraries).
+
+When the owner supplies a candidate release, inspect its package metadata and public API against every row above.
+Pin the compatible package versions centrally and add references only where their layer needs them.
+Keep Contracts independent of Domain, Core, Infrastructure.Postgres, and ASP.NET Core.
+Verify that Desktop's resolved dependency graph has no `Microsoft.AspNetCore.App` requirement.
+Build AuthService, CatalogService, FileService, and Desktop after adoption.
+Record the selected versions, actual build results, header checks, transport checks, and remaining limitations in the implementation PR.
+Build success alone does not establish response or transport behavior.
 
 ## Contracts/Communication
 
