@@ -71,8 +71,52 @@ When application solutions exist, restore the required solution with `dotnet res
 Keep shared-library versions in `Directory.Packages.props` when adding package references.
 If shared-library restore returns HTTP 401 or 403, check the token's expiration, `read:packages` scope, and package access.
 
-For future GitHub Actions workflows, grant `packages: read` and pass credentials through `NuGetPackageSourceCredentials_github`.
-Use `GITHUB_TOKEN` only after granting the NomNom repository read access in each package's Actions settings.
+GitHub Actions uses `GITHUB_TOKEN` through `NuGetPackageSourceCredentials_github` with `packages: read`.
+The [CI prerequisites](#continuous-integration) describe the required package access.
+
+## Continuous integration
+
+[The CI workflow](../.github/workflows/ci.yml) runs on pull requests targeting `main`, including updates, and pushes to `main`.
+It has no path filters.
+Two independent jobs run on GitHub-hosted Linux runners:
+
+| Job | Checks |
+| --- | --- |
+| Backend build and tests | Restore, Release build, and Release tests for AuthService, CatalogService, and FileService, processed sequentially. |
+| PostgreSQL acceptance tests | Only `infra/tests/test_postgres.py`, using Python 3.13, Docker, and Docker Compose. |
+
+The backend job installs the SDK selected by `global.json`, including its stable SDK and roll-forward policy.
+It preserves `NuGet.Config` package source mapping and the shared warnings-as-errors setting.
+Builds use `--no-restore`; tests use `--no-build --no-restore` against the Release output.
+Each command failure fails its job, and either failed job fails the workflow.
+
+### Package access prerequisites
+
+Before expecting backend restore to succeed, grant `godlevsk1y/nomnom` Actions read access to each required `Godleback.Shared.*` package.
+For each package on GitHub, open **Package settings**, then **Manage Actions access**.
+Add `nomnom` with the **Read** role.
+Required packages currently include `Godleback.Shared.Framework`, `Godleback.Shared.Core`, and `Godleback.Shared.Kernel`, including transitive dependencies.
+See [GitHub's package access instructions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#ensuring-workflow-access).
+
+The backend job grants `contents: read` for checkout and `packages: read` for restore.
+It passes `GITHUB_TOKEN` through the existing NuGet credential environment variable without writing credentials to tracked configuration.
+CI does not use a developer's token or local package cache.
+If restore returns HTTP 401 or 403, verify package Actions access and workflow permissions.
+
+### Test scope and limitations
+
+The backend solutions currently contain no .NET test projects.
+Successful `dotnet test` commands therefore do not verify application behavior.
+Test projects added later must be included in their service's solution to run in this job.
+
+The PostgreSQL job pulls `postgres:18` before running the suite because connection-string probes disable image pulls.
+The suite generates credentials and temporary settings, uses unique Compose projects, and removes its containers, networks, and volumes.
+It does not need a developer's `.env` file.
+These checks cover PostgreSQL infrastructure and backend connection-string assembly; they do not verify backend startup or HTTP endpoints.
+
+Desktop CI remains deferred.
+The workflow does not deploy applications or publish packages.
+Verify the push-to-`main` trigger after the owner manually merges an approved PR.
 
 ## Repository conventions
 

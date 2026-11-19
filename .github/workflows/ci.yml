@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Restore, build, and test AuthService
+        run: |
+          dotnet restore apps/AuthService/AuthService.slnx
+          dotnet build apps/AuthService/AuthService.slnx --configuration Release --no-restore
+          dotnet test apps/AuthService/AuthService.slnx --configuration Release --no-build --no-restore
+      - name: Restore, build, and test CatalogService
+        run: |
+          dotnet restore apps/CatalogService/CatalogService.slnx
+          dotnet build apps/CatalogService/CatalogService.slnx --configuration Release --no-restore
+          dotnet test apps/CatalogService/CatalogService.slnx --configuration Release --no-build --no-restore
+      - name: Restore, build, and test FileService
+        run: |
+          dotnet restore apps/FileService/FileService.slnx
+          dotnet build apps/FileService/FileService.slnx --configuration Release --no-restore
+          dotnet test apps/FileService/FileService.slnx --configuration Release --no-build --no-restore
+
+  postgres:
+    name: PostgreSQL acceptance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check Docker and Compose
+        run: |
+          docker version
+          docker compose version
+      - name: Pull PostgreSQL 18 for acceptance checks and connection-string probes
+        run: docker pull postgres:18
+      - name: Run PostgreSQL acceptance tests
+        run: python3 -m unittest discover -s infra/tests -p test_postgres.py -v
