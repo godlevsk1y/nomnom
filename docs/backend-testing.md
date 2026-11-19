@@ -65,7 +65,10 @@ Helper methods for creating and saving scenario data live beside the tests that 
 - Factory configuration and application background work during tests.
 - Reset of other microservices' test-double state between tests.
 
-## Deferred topics
+## Continuous integration
 
-CI configuration will be designed later.
-The current discussion focuses on technical implementation rather than selecting functional scenarios.
+The [Linux CI workflow](local-development.md#continuous-integration) restores, builds, and runs Release tests for each backend solution.
+It also runs the existing PostgreSQL acceptance suite in an independent job.
+The backend solutions currently contain no .NET test projects; a successful CI result does not verify application behavior.
+The integration test projects described above remain planned work.
+Include each future test project in its service's solution so CI can discover it.
