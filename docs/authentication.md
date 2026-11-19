@@ -104,7 +104,7 @@ Accounts' existing login uniqueness and Account retention rules remain applicabl
 
 | Method and path | Result |
 | --- | --- |
-| `POST /auth/register` | Validate registration fields, create a Chef or Manager Account, and return HTTP 201 without a session. |
+| `POST /register` | Validate registration fields, create a Chef or Manager Account, and return HTTP 201 without a session. |
 | `POST /auth/login` | Validate credentials, create a session, and return HTTP 200 with the token, expiration, and current Account summary. |
 | `GET /auth/session` | Validate the supplied token and return HTTP 200 with the session identity, expiration, Account identity, current role, and displayed name. |
 | `DELETE /auth/session` | Delete the matching session and return HTTP 200 with an acknowledgement Envelope; an already ended session returns the same result. |

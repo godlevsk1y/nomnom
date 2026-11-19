@@ -43,7 +43,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
             Password = "Secret1!", PasswordConfirmation = "Secret1!",
         };
 
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Content.Headers.ContentType.Should().NotBeNull();
@@ -98,7 +98,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         var request = ValidRequest();
         request[field] = value;
 
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType.Should().NotBeNull();
@@ -108,7 +108,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("messages").EnumerateArray()
             .Should().Contain(message => message.GetProperty("invalidField").GetString() == field);
-        using var corrected = await _client.PostAsJsonAsync("/auth/register", ValidRequest(), TestContext.Current.CancellationToken);
+        using var corrected = await _client.PostAsJsonAsync("/register", ValidRequest(), TestContext.Current.CancellationToken);
         corrected.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -119,7 +119,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         var request = ValidRequest();
         request[nameof(RegisterAccountRequest.Role)] = role;
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Content.Headers.ContentType.Should().NotBeNull();
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
@@ -140,7 +140,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         var request = ValidRequest();
         request[nameof(RegisterAccountRequest.Role)] = role;
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType.Should().NotBeNull();
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
@@ -152,11 +152,11 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     [Fact]
     public async Task Login_comparison_ignores_case_and_surrounding_whitespace()
     {
-        using var created = await _client.PostAsJsonAsync("/auth/register", ValidRequest(), TestContext.Current.CancellationToken);
+        using var created = await _client.PostAsJsonAsync("/register", ValidRequest(), TestContext.Current.CancellationToken);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var duplicate = ValidRequest();
         duplicate[nameof(RegisterAccountRequest.Login)] = "  cHeF01  ";
-        using var response = await _client.PostAsJsonAsync("/auth/register", duplicate, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", duplicate, TestContext.Current.CancellationToken);
         await AssertLoginUnavailableAsync(response);
     }
 
@@ -167,8 +167,8 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         var second = ValidRequest();
         second[nameof(RegisterAccountRequest.Login)] = "cHeF01";
         var responses = await Task.WhenAll(
-            _client.PostAsJsonAsync("/auth/register", first, TestContext.Current.CancellationToken),
-            _client.PostAsJsonAsync("/auth/register", second, TestContext.Current.CancellationToken));
+            _client.PostAsJsonAsync("/register", first, TestContext.Current.CancellationToken),
+            _client.PostAsJsonAsync("/register", second, TestContext.Current.CancellationToken));
         try
         {
             responses.Select(response => response.StatusCode).Should()
@@ -196,7 +196,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
 
         var request = ValidRequest();
         request[nameof(RegisterAccountRequest.Login)] = "  CHEF01  ";
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
         await AssertLoginUnavailableAsync(response);
     }
 
@@ -217,11 +217,11 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            using var accepted = await _client.PostAsJsonAsync("/auth/register", new { }, TestContext.Current.CancellationToken);
+            using var accepted = await _client.PostAsJsonAsync("/register", new { }, TestContext.Current.CancellationToken);
             accepted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
-        using var response = await _client.PostAsJsonAsync("/auth/register", ValidRequest(), TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", ValidRequest(), TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         response.Headers.RetryAfter.Should().NotBeNull();
         response.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero).And.BeLessThanOrEqualTo(TimeSpan.FromMinutes(1));
@@ -232,7 +232,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         body.RootElement.GetProperty("isError").GetBoolean().Should().BeTrue();
         body.RootElement.GetProperty("error").GetProperty("type").GetString().Should().Be("TooManyRequests");
         using var otherClient = _factory.CreateRegistrationClient();
-        using var otherResponse = await otherClient.PostAsJsonAsync("/auth/register", ValidRequest(), TestContext.Current.CancellationToken);
+        using var otherResponse = await otherClient.PostAsJsonAsync("/register", ValidRequest(), TestContext.Current.CancellationToken);
         otherResponse.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -245,7 +245,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     public async Task Invalid_JSON_returns_an_error_Envelope(string json)
     {
         using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-        using var response = await _client.PostAsync("/auth/register", content, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsync("/register", content, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType.Should().NotBeNull();
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
@@ -268,7 +268,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
         request[nameof(RegisterAccountRequest.Login)] = login;
         request[nameof(RegisterAccountRequest.Password)] = password;
         request[nameof(RegisterAccountRequest.PasswordConfirmation)] = password;
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -305,7 +305,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     {
         var request = ValidRequest();
         request[nameof(RegisterAccountRequest.Login)] = "Khef01";
-        using var response = await _client.PostAsJsonAsync("/auth/register", request, TestContext.Current.CancellationToken);
+        using var response = await _client.PostAsJsonAsync("/register", request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -315,7 +315,7 @@ public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFacto
     public async Task Transport_rejections_preserve_HTTP_status_and_return_camelCase_Envelopes(
         string method, string mediaType, HttpStatusCode status)
     {
-        using var request = new HttpRequestMessage(new HttpMethod(method), "/auth/register")
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/register")
         {
             Content = new StringContent(JsonSerializer.Serialize(ValidRequest()), System.Text.Encoding.UTF8, mediaType),
         };

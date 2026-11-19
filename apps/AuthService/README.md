@@ -15,7 +15,7 @@ Contracts contains DTOs and the five-file typed communication pattern.
 
 ## Registration
 
-`POST /auth/register` accepts this JSON body:
+`POST /register` accepts this JSON body:
 
 ```json
 {
