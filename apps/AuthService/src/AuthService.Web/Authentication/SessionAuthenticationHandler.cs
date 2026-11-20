@@ -65,4 +65,9 @@ public sealed class SessionAuthenticationHandler(
 
         return EndpointResults.Error(error).ExecuteAsync(Context);
     }
+
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties) =>
+        EndpointResults.Error(Error.Forbidden(
+            new ErrorMessage("session.forbidden", "Недостаточно прав для этой операции.")))
+            .ExecuteAsync(Context);
 }

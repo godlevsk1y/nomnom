@@ -5,6 +5,9 @@ namespace AuthService.Core.Features.Accounts;
 
 public static class AccountErrors
 {
+    public static Error NotFound() => Error.NotFound(
+        new ErrorMessage("account.not_found", "Учётная запись не найдена."));
+
     public static Error InvalidCredentials() => Error.Unauthorized(
         new ErrorMessage("account.credentials.invalid", "Неверный логин или пароль"));
 

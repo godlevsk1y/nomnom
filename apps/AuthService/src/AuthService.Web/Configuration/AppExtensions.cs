@@ -62,6 +62,7 @@ public static class AppExtensions
 
         app.ConfigureHealthChecks();
         app.MapAccountsEndpoints();
+        app.MapAdministratorAccountEndpoints();
         app.MapSessionsEndpoints();
 
         return app;

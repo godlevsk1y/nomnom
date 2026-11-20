@@ -43,9 +43,13 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
             return validationResult.ToError();
         }
 
-        var account = Account.Create(Login.Create(command.Login).Value,
-            Name.Create(command.FirstName, command.LastName).Value, Enum.Parse<AccountRole>(command.Role!));
-        account.SetPasswordHash(_passwordHasher.HashPassword(account, command.Password!));
+        var login = Login.Create(command.Login).Value;
+        var name = Name.Create(command.FirstName, command.LastName).Value;
+        var role = Enum.Parse<AccountRole>(command.Role!);
+        var account = Account.Create(login, name, role);
+
+        var passwordHash = _passwordHasher.HashPassword(account, command.Password!);
+        account.SetPasswordHash(passwordHash);
         await _accountsRepository.AddAsync(account, cancellationToken);
 
         var saveResult = await _transactionManager.SaveChangesAsync(cancellationToken);
@@ -55,8 +59,13 @@ public partial class RegisterAccountHandler : ICommandHandler<RegisterAccountCom
         }
 
         LogAccountRegistered(account.Id);
-        return new AccountDto(account.Id, account.Login.Value, account.Name.FirstName, account.Name.LastName,
-            account.Role.ToString(), account.State.ToString());
+        return new AccountDto(
+            account.Id,
+            account.Login.Value,
+            account.Name.FirstName,
+            account.Name.LastName,
+            account.Role.ToString(),
+            account.State.ToString());
     }
 
     [LoggerMessage(LogLevel.Information, "Account {AccountId} registered")]

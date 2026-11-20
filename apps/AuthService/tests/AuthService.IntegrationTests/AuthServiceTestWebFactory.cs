@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using AuthService.Infrastructure.Postgres;
 using Microsoft.AspNetCore.Builder;
@@ -10,6 +11,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Respawn;
 using Respawn.Graph;
+using Serilog.Core;
+using Serilog.Events;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -21,6 +24,7 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
     private Respawner _respawner = null!;
     private int _clientNumber;
     public TestTimeProvider Time { get; } = new();
+    public ConcurrentQueue<LogEvent> LogEvents { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -34,6 +38,7 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
             services.RemoveAll<DbContextOptions<AuthServiceDbContext>>();
             services.AddDbContext<AuthServiceDbContext>(options => options.UseNpgsql(connectionString));
             services.AddTransient<IStartupFilter, ClientIpStartupFilter>();
+            services.AddSingleton<ILogEventSink>(new TestLogSink(LogEvents));
         });
     }
 
@@ -64,6 +69,7 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
         await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
         await connection.OpenAsync();
         await _respawner.ResetAsync(connection);
+        LogEvents.Clear();
     }
 
     private string TestConnectionString => new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
@@ -87,6 +93,11 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+    }
+
+    private sealed class TestLogSink(ConcurrentQueue<LogEvent> events) : ILogEventSink
+    {
+        public void Emit(LogEvent logEvent) => events.Enqueue(logEvent);
     }
 
     private sealed class ClientIpStartupFilter : IStartupFilter
