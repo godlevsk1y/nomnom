@@ -9,6 +9,17 @@ public class AccountsRepository(AuthServiceDbContext context) : IAccountsReposit
     public async Task AddAsync(Account account, CancellationToken cancellationToken) =>
         await context.Accounts.AddAsync(account, cancellationToken);
 
+    public async Task<Account?> FindByLoginForUpdateAsync(string login, CancellationToken cancellationToken)
+    {
+        var accountId = await context.Database.SqlQuery<Guid>(
+                $"""SELECT id AS "Value" FROM accounts WHERE login = {login} FOR UPDATE""")
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return accountId == Guid.Empty
+            ? null
+            : await context.Accounts.SingleAsync(account => account.Id == accountId, cancellationToken);
+    }
+
     public async Task LockActiveAdministratorChangesAsync(CancellationToken cancellationToken)
     {
         // All role changes and deletions share this transaction-level advisory lock.
@@ -21,21 +32,13 @@ public class AccountsRepository(AuthServiceDbContext context) : IAccountsReposit
         context.Accounts.AnyAsync(account => account.Id != accountId
             && account.State == AccountState.Active && account.Role == AccountRole.Administrator, cancellationToken);
 
-    public Task<Account?> FindActiveByIdForUpdateAsync(Guid accountId, CancellationToken cancellationToken) =>
-        FindForUpdateAsync(
-            $"""SELECT id AS "Value" FROM accounts WHERE id = {accountId} AND state = 'Active' FOR UPDATE""",
-            cancellationToken);
-
-    public Task<Account?> FindByLoginForUpdateAsync(string login, CancellationToken cancellationToken) =>
-        FindForUpdateAsync(
-            $"""SELECT id AS "Value" FROM accounts WHERE login = {login} FOR UPDATE""",
-            cancellationToken);
-
-    private async Task<Account?> FindForUpdateAsync(FormattableString sql, CancellationToken cancellationToken)
+    public async Task<Account?> FindActiveByIdForUpdateAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        var accountId = await context.Database.SqlQuery<Guid>(sql).SingleOrDefaultAsync(cancellationToken);
+        var lockedAccountId = await context.Database.SqlQuery<Guid?>(
+                $"""SELECT id AS "Value" FROM accounts WHERE id = {accountId} AND state = 'Active' FOR UPDATE""")
+            .SingleOrDefaultAsync(cancellationToken);
 
-        return accountId == Guid.Empty
+        return lockedAccountId is null
             ? null
             : await context.Accounts.SingleAsync(account => account.Id == accountId, cancellationToken);
     }
