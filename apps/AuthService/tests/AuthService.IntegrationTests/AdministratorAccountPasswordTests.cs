@@ -52,7 +52,7 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         var actorSecondSession = await ReadSessionAsync(actorSecond);
         _factory.Time.UtcNow = _factory.Time.UtcNow.AddHours(2);
 
-        using var response = await ResetPasswordAsync(actor, target);
+        using var response = await ReplacePasswordAsync(actor, target);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var acknowledgement = await ReadResultAsync(response);
@@ -67,13 +67,13 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
     }
 
     [Fact]
-    public async Task Self_reset_ends_the_acting_session_and_other_sessions()
+    public async Task Replacing_own_password_ends_the_acting_session_and_other_sessions()
     {
         var administrator = await SeedAccountAsync("admin01", AccountRole.Administrator);
         using var actor = await OpenSessionAsync("admin01");
         using var second = await OpenSessionAsync("admin01");
 
-        using var response = await ResetPasswordAsync(actor, administrator);
+        using var response = await ReplacePasswordAsync(actor, administrator);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await AssertSessionStatusAsync(actor, HttpStatusCode.Unauthorized);
@@ -115,8 +115,8 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         await db.Accounts.Where(account => account.Id == deletedId)
             .ExecuteUpdateAsync(update => update.SetProperty(account => account.State, AccountState.Deleted), Cancellation);
 
-        using var missing = await ResetPasswordAsync(actor, Guid.NewGuid());
-        using var deleted = await ResetPasswordAsync(actor, deletedId);
+        using var missing = await ReplacePasswordAsync(actor, Guid.NewGuid());
+        using var deleted = await ReplacePasswordAsync(actor, deletedId);
 
         var missingError = await AssertErrorAsync(missing, HttpStatusCode.NotFound, "NotFound");
         var deletedError = await AssertErrorAsync(deleted, HttpStatusCode.NotFound, "NotFound");
@@ -145,7 +145,7 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
             """, Cancellation);
         try
         {
-            using var response = await ResetPasswordAsync(actor, target);
+            using var response = await ReplacePasswordAsync(actor, target);
             var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
             messages[0].GetProperty("code").GetString().Should().Be("account.persistence.unavailable");
         }
@@ -178,10 +178,12 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         await db.Database.ExecuteSqlAsync($"SELECT id FROM accounts WHERE id = {target} FOR UPDATE", Cancellation);
 
         // Queue both HTTP requests behind the held row lock in the desired order.
-        var first = signInFirst ? SignInAsync("target01", Password) : ResetPasswordAsync(actor, target);
-        await WaitForAccountLockWaitersAsync(observer, 1);
-        var second = signInFirst ? ResetPasswordAsync(actor, target) : SignInAsync("target01", Password);
-        await WaitForAccountLockWaitersAsync(observer, 2);
+        using var waitBudget = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        waitBudget.CancelAfter(TimeSpan.FromSeconds(2));
+        var first = signInFirst ? SignInAsync("target01", Password) : ReplacePasswordAsync(actor, target);
+        await WaitForAccountLockWaitersAsync(observer, 1, waitBudget.Token);
+        var second = signInFirst ? ReplacePasswordAsync(actor, target) : SignInAsync("target01", Password);
+        await WaitForAccountLockWaitersAsync(observer, 2, waitBudget.Token);
         await gate.CommitAsync(Cancellation);
 
         using var signIn = await (signInFirst ? first : second);
@@ -199,17 +201,16 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         await AssertPasswordChangedAsync("target01");
     }
 
-    private static async Task WaitForAccountLockWaitersAsync(NpgsqlConnection connection, int count)
+    private static async Task WaitForAccountLockWaitersAsync(
+        NpgsqlConnection connection, int count, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        timeout.CancelAfter(TimeSpan.FromSeconds(2));
         await using var command = new NpgsqlCommand("""
             SELECT count(*) FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'
+            WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0
             """, connection);
-        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! < count)
+        while ((long)(await command.ExecuteScalarAsync(cancellationToken))! < count)
         {
-            await Task.Delay(10, timeout.Token);
+            await Task.Delay(10, cancellationToken);
         }
     }
 
@@ -235,6 +236,7 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         }
 
         var output = logs.ToString();
+        output.Should().Contain("signed in");
         (output.Contains(NewPassword, StringComparison.Ordinal) || output.Contains(hash, StringComparison.Ordinal))
             .Should().BeFalse("application logs must not contain the new password or its hash");
     }
@@ -251,7 +253,7 @@ public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServic
         return error.GetProperty("messages");
     }
 
-    private Task<HttpResponseMessage> ResetPasswordAsync(HttpClient actor, Guid accountId) =>
+    private Task<HttpResponseMessage> ReplacePasswordAsync(HttpClient actor, Guid accountId) =>
         actor.PutAsJsonAsync($"/accounts/{accountId}/password",
             new { Password = NewPassword, PasswordConfirmation = NewPassword }, Cancellation);
 

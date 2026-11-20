@@ -178,6 +178,10 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     {
         var administrator = await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("viewed01", AccountRole.Chef);
+        using var owner = _factory.CreateRegistrationClient();
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync("viewed01"));
+        using var sessionBefore = await owner.GetAsync("/session", Cancellation);
+        sessionBefore.StatusCode.Should().Be(HttpStatusCode.OK);
         using var before = await _client.GetAsync($"/accounts/{target}", Cancellation);
         before.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -187,6 +191,12 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
             .ExecuteUpdateAsync(updates => updates.SetProperty(account => account.Role, currentRole), Cancellation);
 
         await AssertAccessDeniedAsync(target, HttpStatusCode.Forbidden, "Forbidden", "session.forbidden");
+
+        using var sessionAfter = await owner.GetAsync("/session", Cancellation);
+        sessionAfter.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonElement.DeepEquals(await ReadResultAsync(sessionBefore), await ReadResultAsync(sessionAfter)).Should().BeTrue();
+        using var signIn = await owner.PostAsJsonAsync("/login", new LoginRequest("viewed01", Password), Cancellation);
+        signIn.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
