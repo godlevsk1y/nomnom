@@ -51,6 +51,8 @@ public static class AppExtensions
         app.UseExceptionMiddleware();
         app.UseRequestErrors();
         app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         if (!app.Environment.IsProduction())
         {
@@ -60,6 +62,7 @@ public static class AppExtensions
 
         app.ConfigureHealthChecks();
         app.MapAccountsEndpoints();
+        app.MapSessionsEndpoints();
 
         return app;
     }

@@ -20,24 +20,27 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
     private Respawner _respawner = null!;
     private int _clientNumber;
+    public TestTimeProvider Time { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        var connectionString = TestConnectionString;
         builder.UseEnvironment("Testing");
-        builder.UseSetting($"ConnectionStrings:{nameof(AuthServiceDbContext)}", _postgres.GetConnectionString());
+        builder.UseSetting($"ConnectionStrings:{nameof(AuthServiceDbContext)}", connectionString);
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(new SignInTimeProvider());
+            services.AddSingleton<TimeProvider>(Time);
             services.RemoveAll<DbContextOptions<AuthServiceDbContext>>();
-            services.AddDbContext<AuthServiceDbContext>(options => options.UseNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AuthServiceDbContext>(options => options.UseNpgsql(connectionString));
             services.AddTransient<IStartupFilter, ClientIpStartupFilter>();
         });
     }
 
-    private sealed class SignInTimeProvider : TimeProvider
+    public sealed class TestTimeProvider : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        public DateTimeOffset UtcNow { get; set; } = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => UtcNow;
     }
 
     public async ValueTask InitializeAsync()
@@ -57,10 +60,21 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
 
     public async Task ResetDatabaseAsync()
     {
+        Time.UtcNow = new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
         await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
         await connection.OpenAsync();
         await _respawner.ResetAsync(connection);
     }
+
+    private string TestConnectionString => new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
+    {
+        Timeout = 3,
+        CommandTimeout = 3,
+    }.ConnectionString;
+
+    public Task PauseDatabaseAsync() => _postgres.PauseAsync();
+
+    public Task ResumeDatabaseAsync() => _postgres.UnpauseAsync();
 
     public HttpClient CreateRegistrationClient()
     {

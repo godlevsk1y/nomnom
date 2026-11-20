@@ -2,6 +2,8 @@ using System.Text.Json;
 using AuthService.Core;
 using AuthService.Infrastructure.Postgres;
 using AuthService.Web.Logging;
+using AuthService.Web.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
@@ -28,6 +30,10 @@ public static class DependencyInjectionExtensions
             options.SerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
         });
         services.AddOpenApi();
+        services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
+                SessionAuthenticationHandler.SchemeName, _ => { });
+        services.AddAuthorization();
         services.AddRegistrationRateLimit(configuration);
         services.AddLoginRateLimit(configuration);
         services.AddHealthCheckEndpoints(configuration);
