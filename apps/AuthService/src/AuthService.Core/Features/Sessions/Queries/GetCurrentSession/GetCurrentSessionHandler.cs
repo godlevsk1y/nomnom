@@ -19,8 +19,13 @@ public partial class GetCurrentSessionHandler(
         GetCurrentSessionQuery query, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT s.id AS "SessionId", s.expires_at AS "ExpiresAt", a.id AS "AccountId",
-                   a.login AS "Login", a.first_name AS "FirstName", a.last_name AS "LastName", a.role AS "Role"
+            SELECT s.id AS "SessionId", 
+                   s.expires_at AS "ExpiresAt", 
+                   a.id AS "AccountId",
+                   a.login AS "Login", 
+                   a.first_name AS "FirstName", 
+                   a.last_name AS "LastName", 
+                   a.role AS "Role"
             FROM sessions s
             JOIN accounts a ON a.id = s.account_id
             WHERE s.token_hash = @TokenHash AND s.expires_at > @Now AND a.state = 'Active'
