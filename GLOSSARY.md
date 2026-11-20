@@ -35,7 +35,7 @@ Editing a record or deleting its author's Account never transfers authorship.
 The user who most recently saved a product, dish, or recipe.
 
 **Administrator**:
-A user role with permission to manage all catalog content, without permission to administer other Users or Accounts.
+A user role with permission to manage all catalog content and Accounts of every role, including other Administrators.
 
 **Manager**:
 A user role with permission to manage products and view dishes and recipes.

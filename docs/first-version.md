@@ -357,7 +357,7 @@ An operator appoints and changes roles outside the user application after initia
 Deployment against a nonempty Account store does not create another Administrator or reset existing credentials.
 Concurrent initial deployments must create exactly one initial Administrator.
 Handling missing or invalid provisioning data is deferred to later implementation design.
-See the [catalog-only administration decision](adr/0005-catalog-only-administration.md) for this separation of permissions.
+The [Account administration decision](adr/0019-administrator-account-management.md) replaces the earlier catalog-only permission boundary.
 
 ## User permissions
 
@@ -366,8 +366,17 @@ All signed-in users can view the shared dish catalog.
 The system has exactly three roles: Administrator, Manager, and Chef.
 New accounts receive the Chef role by default; registration may explicitly select Manager.
 The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations.
-The first version provides no user administration area for any role.
-Administrators manage catalog content but cannot view user lists or manage other Accounts.
+Only Administrators can create, list, view, edit, and delete Accounts through the administrative API, including Accounts of other Administrators.
+Administrative editing includes Profile data, login, and role.
+This work adds no WPF interface for Account administration.
+Ordinary registration remains separate from administrative Account creation and cannot assign Administrator.
+Administrative creation requires first name, last name, login, and password; it defaults to Chef and accepts any of the three roles.
+Administrative creation and editing preserve the existing name, login, and password validation rules.
+Administrators can set a new Account password without knowing the current password.
+Administrative responses never return passwords or password hashes.
+Administrative lists are paginated and search first name or last name, without searching login.
+Deleted Accounts are unavailable through administrative lists, direct reads, and edits; this work adds no deleted-Account filter.
+The [Account administration specification](https://github.com/godlevsk1y/nomnom/issues/68) defines the API contract, implementation details, and planned verification.
 Administrators and Chefs can edit or delete any dish, regardless of its author.
 Administrators and Chefs can view, add, edit, and delete any recipe.
 Managers can only view dishes and recipes and can view, add, edit, and delete products.
@@ -475,7 +484,11 @@ Processing order determines the result; simultaneous arrival does not guarantee 
 
 ## Account identity
 
-An Account's login cannot change after registration.
+Administrators can change an Account's login after registration.
+Administrative login changes use the same validation and normalization rules as registration.
+Renaming preserves the Account identity, authorship, sessions, and original session deadlines.
+Subsequent sign-in requires the new login.
+The previous login becomes available immediately after successful renaming, without transferring Account data or authorship.
 The system trims surrounding login whitespace before validation during registration and sign-in.
 Registration stores and returns the login in lowercase.
 The [customer requirements](../requirements.md#registration-and-sign-in) define login length, allowed characters, and case-insensitive comparison.
@@ -488,7 +501,7 @@ See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md
 An Account has two states: active and deleted.
 Users can delete their own Account, subject to the last-active-Administrator rule.
 Users initiate deletion through the Profile, enter their current password, and explicitly confirm deletion.
-Administrators cannot delete another user's Account.
+Administrators can delete another user's Account under the Account retention and catalog preservation rules below.
 User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
 Repeated deletion requests for an already deleted Account do not restart its retention period.
 

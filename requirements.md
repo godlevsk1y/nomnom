@@ -53,7 +53,10 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - Login comparison ignores case during registration and sign-in; `Chef01` and `chef01` identify the same login.
 - The system trims surrounding login whitespace before validation during registration and sign-in.
 - Registration stores and returns the login in lowercase.
-- A login cannot change after registration.
+- Administrators can change an Account's login after registration.
+- Administrative login changes use the same validation and normalization rules as registration.
+- Renaming preserves the Account identity, authorship, and sessions; subsequent sign-in requires the new login.
+- The previous login becomes available immediately after a successful rename, without transferring the original Account's data or authorship.
 - A deleted Account reserves its login until permanent deletion.
 - After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
 - The system creates an account only after all registration checks pass.
@@ -70,6 +73,8 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - Password confirmation must match the password.
 - The system applies these rules during registration and profile password changes.
 - The system must not store passwords in plain text.
+- Administrators can set a new Account password without knowing its current password; the new password must satisfy the existing password rules.
+- Administrative responses never return passwords or password hashes.
 
 ## User Profile
 
@@ -93,7 +98,7 @@ The server enforces current permissions independently of the interface; the [ses
 
 | Role | Dishes | Products | Recipes | User administration |
 | --- | --- | --- | --- | --- |
-| Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Not allowed |
+| Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Create, view, edit, delete Accounts of every role |
 | Manager (Менеджер) | View only | View, add, edit, delete | View only | Not allowed |
 | Chef (Шеф-повар) | View, add, edit, delete | View only | View, add, edit, delete | Not allowed |
 
@@ -106,8 +111,12 @@ This clarification supersedes the source documents' reference to the Cook role.
 
 ## Account access and lifecycle
 
-- The first version provides no user administration area for any role.
-- Administrators manage catalog content but cannot view user lists or manage other Accounts.
+- Only Administrators can create, list, view, edit, and delete Accounts through the administrative API, including Accounts of other Administrators.
+- Administrative editing includes Profile data, login, and role.
+- This work adds no WPF interface for Account administration.
+- Administrative creation requires first name, last name, login, and password; it defaults to Chef and accepts any of the three roles.
+- Administrative lists are paginated and support searching first name or last name; login search is outside this work.
+- Deleted Accounts are unavailable through the administrative API, including lists, direct reads, and edits.
 - Users of every role can edit their own Profile and change their own password under the same rules.
 - An operator appoints and changes roles outside the user application.
 - During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
@@ -115,7 +124,7 @@ This clarification supersedes the source documents' reference to the Cook role.
 - The system applies registration validation rules to those names, login, and password.
 - Ordinary registration accepts Chef or Manager, with Chef as the default.
 - Users can delete their own Account, subject to the last-active-Administrator rule.
-- Administrators cannot delete another user's Account.
+- Administrators can delete another user's Account under the Account retention and catalog preservation rules below.
 - User account deletion is soft: the system retains the account data, prevents sign-in, and hides the account from ordinary user lists.
 - An Account has two states: active and deleted.
 - The first version supports no Account restoration and provides no restoration endpoint.
