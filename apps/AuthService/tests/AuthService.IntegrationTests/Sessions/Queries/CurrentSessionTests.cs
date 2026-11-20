@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Sessions.Queries;
 
 public sealed class CurrentSessionTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {

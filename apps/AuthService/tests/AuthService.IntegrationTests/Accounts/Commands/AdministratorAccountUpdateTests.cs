@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Accounts.Commands;
 
 public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {

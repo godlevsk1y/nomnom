@@ -15,7 +15,7 @@ using Npgsql;
 using Serilog.Formatting.Json;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Accounts.Commands;
 
 public sealed class AdministratorAccountPasswordTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {

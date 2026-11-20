@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog.Formatting.Json;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Accounts.Commands;
 
 public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
