@@ -17,7 +17,10 @@ public static class SessionsEndpoints
                 return EndpointResults.Ok(context.Features.Get<SessionResponse>()!);
             })
             .RequireAuthorization();
-        app.MapDelete("session", LogoutAsync).AllowAnonymous();
+
+        app.MapDelete("session", LogoutAsync)
+            .AllowAnonymous();
+
         return app;
     }
 
