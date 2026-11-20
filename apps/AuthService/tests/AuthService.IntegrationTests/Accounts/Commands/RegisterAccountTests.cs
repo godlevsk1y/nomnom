@@ -13,7 +13,7 @@ using Microsoft.Extensions.Configuration;
 using FluentAssertions;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Accounts.Commands;
 
 public sealed class RegisterAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {

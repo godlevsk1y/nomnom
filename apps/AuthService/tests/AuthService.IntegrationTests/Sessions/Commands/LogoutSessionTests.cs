@@ -12,7 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Sessions.Commands;
 
 public sealed class LogoutSessionTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {

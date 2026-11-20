@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
-namespace AuthService.IntegrationTests;
+namespace AuthService.IntegrationTests.Accounts.Commands;
 
 public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
