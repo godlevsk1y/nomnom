@@ -134,7 +134,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     [InlineData(null)]
     [InlineData("Bearer malformed")]
     [InlineData("Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
-    public async Task Both_operations_reject_missing_malformed_and_unknown_sessions(string? authorization)
+    public async Task Administrative_operations_reject_missing_malformed_and_unknown_sessions(string? authorization)
     {
         var target = await SeedAccountAsync("viewed01", AccountRole.Chef);
         if (authorization is not null)
@@ -149,7 +149,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     [InlineData("Expired")]
     [InlineData("Revoked")]
     [InlineData("Deleted")]
-    public async Task Both_operations_reject_sessions_that_have_ended(string reason)
+    public async Task Administrative_operations_reject_sessions_that_have_ended(string reason)
     {
         var administrator = await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("viewed01", AccountRole.Chef);
@@ -174,7 +174,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     [Theory]
     [InlineData(AccountRole.Chef)]
     [InlineData(AccountRole.Manager)]
-    public async Task Both_operations_use_the_current_Account_role(AccountRole currentRole)
+    public async Task Administrative_operations_use_the_current_Account_role(AccountRole currentRole)
     {
         var administrator = await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("viewed01", AccountRole.Chef);
@@ -277,7 +277,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     }
 
     [Fact]
-    public async Task Neither_operation_uses_stale_permissions_while_PostgreSQL_is_unavailable()
+    public async Task Administrative_operations_reject_requests_while_PostgreSQL_is_unavailable()
     {
         var administrator = await SignInAsAdministratorAsync();
         await _factory.PauseDatabaseAsync();
@@ -285,9 +285,11 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         {
             var responses = await Task.WhenAll(
                 _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation),
-                _client.GetAsync($"/accounts/{administrator}", Cancellation));
+                _client.GetAsync($"/accounts/{administrator}", Cancellation),
+                _client.GetAsync("/accounts", Cancellation));
             using var creation = responses[0];
             using var detail = responses[1];
+            using var list = responses[2];
             foreach (var response in responses)
             {
                 var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
@@ -324,7 +326,8 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     {
         using var creation = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
-        foreach (var response in new[] { creation, detail })
+        using var list = await _client.GetAsync("/accounts", Cancellation);
+        foreach (var response in new[] { creation, detail, list })
         {
             var messages = await AssertErrorAsync(response, status, errorType);
             messages[0].GetProperty("code").GetString().Should().Be(code);
