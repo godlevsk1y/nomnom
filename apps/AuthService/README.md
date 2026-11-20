@@ -108,7 +108,7 @@ Production deployments must protect credentials and token-bearing responses with
 
 ## Current session and sign-out
 
-`GET /auth/session` accepts the opaque token through `Authorization: Bearer <token>`.
+`GET /session` accepts the opaque token through `Authorization: Bearer <token>`.
 Successful validation returns HTTP 200 with `Envelope<SessionResponse>`.
 The response contains `sessionId`, `expiresAt`, `accountId`, `login`, `firstName`, `lastName`, and the current `role`.
 It contains neither the token nor its hash; the name fields form the displayed name.
@@ -121,11 +121,11 @@ Missing, malformed, unknown, expired, and deleted-Account tokens return HTTP 401
 Database failures and timeouts return HTTP 503 with `session.unavailable`, preserving the session.
 Validation does not use the registration or sign-in rate-limit policies.
 
-AuthService's session authentication scheme protects `GET /auth/session` and supplies current Account and role claims for protected operations.
+AuthService's session authentication scheme protects `GET /session` and supplies current Account and role claims for protected operations.
 It reads access state for each request without caching across requests.
 The endpoint returns the response already checked during authentication.
 
-`DELETE /auth/session` accepts the same Bearer header and returns HTTP 200 with `Envelope<LogoutResponse>` containing `signedOut: true`.
+`DELETE /session` accepts the same Bearer header and returns HTTP 200 with `Envelope<LogoutResponse>` containing `signedOut: true`.
 The Shared command handler deletes only the matching token hash through EF Core inside a transaction.
 Repeated sign-out and unknown or expired well-formed tokens return the same acknowledgement.
 Missing or malformed Bearer headers return HTTP 401; temporary persistence failures return HTTP 503 without confirming sign-out.

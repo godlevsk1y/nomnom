@@ -152,7 +152,7 @@ public sealed class LogoutSessionTests : IClassFixture<AuthServiceTestWebFactory
     [InlineData("Bearer bad-token")]
     public async Task Missing_or_malformed_Bearer_headers_do_not_confirm_sign_out(string? authorization)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Delete, "/auth/session");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/session");
         if (authorization is not null) request.Headers.TryAddWithoutValidation("Authorization", authorization);
 
         using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -328,7 +328,7 @@ public sealed class LogoutSessionTests : IClassFixture<AuthServiceTestWebFactory
 
     private static HttpRequestMessage SessionRequest(HttpMethod method, string token)
     {
-        var request = new HttpRequestMessage(method, "/auth/session");
+        var request = new HttpRequestMessage(method, "/session");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
