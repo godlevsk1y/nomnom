@@ -23,7 +23,7 @@ public partial class RegisterAccountHandler(
             return validationResult.ToError();
         }
 
-        var result = await accountCreator.CreateAsync(command, profile: null, cancellationToken);
+        var result = await accountCreator.CreateAsync(command, cancellationToken);
         if (result.IsFailure)
         {
             return result.Error;
@@ -31,8 +31,7 @@ public partial class RegisterAccountHandler(
 
         var account = result.Value;
         LogAccountRegistered(account.Id);
-        return new AccountDto(account.Id, account.Login.Value, account.Name.FirstName, account.Name.LastName,
-            account.Role.ToString(), account.State.ToString());
+        return account;
     }
 
     [LoggerMessage(LogLevel.Information, "Account {AccountId} registered")]

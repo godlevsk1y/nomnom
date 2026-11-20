@@ -23,13 +23,12 @@ public static class AdministratorAccountEndpoints
 
     private static async Task<IResult> CreateAccountAsync(
         CreateAccountRequest request,
-        ICommandHandler<CreateAccountCommand, AccountDetailsDto> handler,
+        ICommandHandler<CreateAccountCommand, AccountDto> handler,
         CancellationToken cancellationToken)
     {
         var command = new CreateAccountCommand(
             request.FirstName, request.LastName, request.Login,
-            request.Password, request.PasswordConfirmation, request.Role,
-            request.Patronymic, request.BirthDate, request.PhoneNumber, request.Address);
+            request.Password, request.PasswordConfirmation, request.Role);
 
         var result = await handler.Handle(command, cancellationToken);
         return result.IsFailure
@@ -39,7 +38,7 @@ public static class AdministratorAccountEndpoints
 
     private static async Task<IResult> GetAccountDetailsAsync(
         Guid accountId,
-        IQueryHandler<GetAccountDetailsQuery, Result<AccountDetailsDto, Error>> handler,
+        IQueryHandler<GetAccountDetailsQuery, Result<AccountDto, Error>> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.Handle(new GetAccountDetailsQuery(accountId), cancellationToken);

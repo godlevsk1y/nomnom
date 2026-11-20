@@ -6,8 +6,4 @@ public sealed record CreateAccountRequest(
     string? Login,
     string? Password,
     string? PasswordConfirmation,
-    string? Role = "Chef",
-    string? Patronymic = null,
-    DateOnly? BirthDate = null,
-    string? PhoneNumber = null,
-    string? Address = null);
+    string? Role = "Chef");

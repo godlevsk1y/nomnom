@@ -13,9 +13,6 @@ public sealed class CreateAccountValidator : AccountCreationValidator<CreateAcco
     {
         RuleFor(command => command.FirstName).Custom(RejectNullCharacter);
         RuleFor(command => command.LastName).Custom(RejectNullCharacter);
-        RuleFor(command => command.Patronymic).Custom(RejectNullCharacter);
-        RuleFor(command => command.PhoneNumber).Custom(RejectNullCharacter);
-        RuleFor(command => command.Address).Custom(RejectNullCharacter);
     }
 
     private static void RejectNullCharacter(string? value, ValidationContext<CreateAccountCommand> context)
@@ -23,7 +20,7 @@ public sealed class CreateAccountValidator : AccountCreationValidator<CreateAcco
         if (value?.Contains('\0') is true)
         {
             var error = Error.Validation(new ErrorMessage(
-                "account.profile.invalid_text", "Удалите нулевой символ.", context.PropertyPath));
+                "account.name.invalid_text", "Удалите нулевой символ.", context.PropertyPath));
             context.AddFailure(JsonSerializer.Serialize(error));
         }
     }

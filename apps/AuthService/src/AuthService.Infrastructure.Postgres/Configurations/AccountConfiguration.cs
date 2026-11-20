@@ -46,14 +46,6 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
                 .IsRequired();
         });
 
-        builder.ComplexProperty(account => account.Profile, profile =>
-        {
-            profile.Property(value => value.Patronymic).HasColumnName("patronymic");
-            profile.Property(value => value.BirthDate).HasColumnName("birth_date");
-            profile.Property(value => value.PhoneNumber).HasColumnName("phone_number");
-            profile.Property(value => value.Address).HasColumnName("address");
-        });
-
         builder.Property(account => account.PasswordHash)
             .HasColumnName("password_hash")
             .IsRequired();

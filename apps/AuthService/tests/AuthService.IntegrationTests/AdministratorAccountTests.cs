@@ -38,14 +38,13 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     }
 
     [Fact]
-    public async Task Administrator_can_create_and_read_an_Account_with_Profile_data()
+    public async Task Administrator_can_create_and_read_the_same_Account()
     {
         await SignInAsAdministratorAsync();
         var request = new
         {
             FirstName = " Анна ", LastName = " Иванова ", Login = "  Chef01  ",
-            Password, PasswordConfirmation = Password, Patronymic = "Сергеевна",
-            BirthDate = "1995-04-13", PhoneNumber = "+7 900 123-45-67", Address = "Москва",
+            Password, PasswordConfirmation = Password,
         };
 
         using var response = await _client.PostAsJsonAsync("/accounts", request, Cancellation);
@@ -58,10 +57,6 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         created.GetProperty("lastName").GetString().Should().Be("Иванова");
         created.GetProperty("role").GetString().Should().Be("Chef");
         created.GetProperty("state").GetString().Should().Be("Active");
-        created.GetProperty("patronymic").GetString().Should().Be("Сергеевна");
-        created.GetProperty("birthDate").GetString().Should().Be("1995-04-13");
-        created.GetProperty("phoneNumber").GetString().Should().Be("+7 900 123-45-67");
-        created.GetProperty("address").GetString().Should().Be("Москва");
 
         var accountId = created.GetProperty("id").GetGuid();
         response.Headers.Location.Should().Be(new Uri($"/accounts/{accountId}", UriKind.Relative));
@@ -99,7 +94,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     [InlineData("Chef")]
     [InlineData("Manager")]
     [InlineData("Administrator")]
-    public async Task Administrator_can_assign_each_role_without_requiring_optional_Profile_fields(string role)
+    public async Task Administrator_can_assign_each_role(string role)
     {
         await SignInAsAdministratorAsync();
         var request = ValidRequest();
@@ -110,14 +105,11 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var account = await ReadAccountAsync(response);
         account.GetProperty("role").GetString().Should().Be(role);
-        foreach (var field in new[] { "patronymic", "birthDate", "phoneNumber", "address" })
-        {
-            account.GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
-        }
     }
 
     [Theory]
     [InlineData("FirstName", null)]
+    [InlineData("FirstName", "Анна\0")]
     [InlineData("LastName", " ")]
     [InlineData("Login", "chef/01")]
     [InlineData("Password", "secret1!")]
@@ -125,7 +117,6 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     [InlineData("Role", null)]
     [InlineData("Role", "administrator")]
     [InlineData("Role", "2")]
-    [InlineData("Address", "Москва\0")]
     public async Task Invalid_creation_returns_a_field_error_and_creates_no_Account(string field, string? value)
     {
         await SignInAsAdministratorAsync();
@@ -416,10 +407,8 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     private static async Task<JsonElement> ReadAccountAsync(HttpResponseMessage response)
     {
         var result = await ReadResultAsync(response);
-        result.EnumerateObject().Select(property => property.Name).Should().BeEquivalentTo([
-            "id", "login", "firstName", "lastName", "role", "state",
-            "patronymic", "birthDate", "phoneNumber", "address",
-        ]);
+        result.EnumerateObject().Select(property => property.Name).Should()
+            .BeEquivalentTo(["id", "login", "firstName", "lastName", "role", "state"]);
         return result;
     }
 

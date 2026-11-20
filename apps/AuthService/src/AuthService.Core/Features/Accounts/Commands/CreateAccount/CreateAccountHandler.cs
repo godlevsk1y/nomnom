@@ -1,5 +1,4 @@
 using AuthService.Contracts.Accounts;
-using AuthService.Domain.Models;
 using CSharpFunctionalExtensions;
 using FluentValidation;
 using Godleback.Shared.Core.Abstractions;
@@ -13,9 +12,9 @@ public sealed partial class CreateAccountHandler(
     AccountCreator accountCreator,
     IValidator<CreateAccountCommand> validator,
     ILogger<CreateAccountHandler> logger)
-    : ICommandHandler<CreateAccountCommand, AccountDetailsDto>
+    : ICommandHandler<CreateAccountCommand, AccountDto>
 {
-    public async Task<Result<AccountDetailsDto, Error>> Handle(
+    public async Task<Result<AccountDto, Error>> Handle(
         CreateAccountCommand command, CancellationToken cancellationToken)
     {
         var validationResult = await validator.ValidateAsync(command, cancellationToken);
@@ -24,8 +23,7 @@ public sealed partial class CreateAccountHandler(
             return validationResult.ToError();
         }
 
-        var profile = new ProfileDetails(command.Patronymic, command.BirthDate, command.PhoneNumber, command.Address);
-        var result = await accountCreator.CreateAsync(command, profile, cancellationToken);
+        var result = await accountCreator.CreateAsync(command, cancellationToken);
         if (result.IsFailure)
         {
             return result.Error;
@@ -33,17 +31,7 @@ public sealed partial class CreateAccountHandler(
 
         var account = result.Value;
         LogAccountCreated(account.Id);
-        return new AccountDetailsDto(
-            account.Id,
-            account.Login.Value,
-            account.Name.FirstName,
-            account.Name.LastName,
-            account.Role.ToString(),
-            account.State.ToString(),
-            account.Profile.Patronymic,
-            account.Profile.BirthDate,
-            account.Profile.PhoneNumber,
-            account.Profile.Address);
+        return account;
     }
 
     [LoggerMessage(LogLevel.Information, "Account {AccountId} created by an Administrator")]
