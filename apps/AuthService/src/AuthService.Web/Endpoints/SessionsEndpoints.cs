@@ -11,13 +11,13 @@ public static class SessionsEndpoints
 {
     public static WebApplication MapSessionsEndpoints(this WebApplication app)
     {
-        app.MapGet("session", (HttpContext context) =>
+        app.MapGet("auth/session", (HttpContext context) =>
             {
                 context.Response.Headers.CacheControl = "no-store";
                 return EndpointResults.Ok(context.Features.Get<SessionResponse>()!);
             })
             .RequireAuthorization();
-        app.MapDelete("session", LogoutAsync).AllowAnonymous();
+        app.MapDelete("auth/session", LogoutAsync).AllowAnonymous();
         return app;
     }
 
