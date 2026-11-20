@@ -1,3 +1,5 @@
+using Godleback.Shared.Core.Abstractions;
+
 namespace AuthService.Core.Features.Accounts.Commands.CreateAccount;
 
 public sealed record CreateAccountCommand(
@@ -6,5 +8,4 @@ public sealed record CreateAccountCommand(
     string? Login,
     string? Password,
     string? PasswordConfirmation,
-    string? Role)
-    : AccountCreationCommand(FirstName, LastName, Login, Password, PasswordConfirmation, Role);
+    string? Role) : ICommand;
