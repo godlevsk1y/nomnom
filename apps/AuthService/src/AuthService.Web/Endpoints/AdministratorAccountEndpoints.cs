@@ -1,6 +1,7 @@
 using AuthService.Contracts.Accounts;
 using AuthService.Core.Features.Accounts.Commands.CreateAccount;
 using AuthService.Core.Features.Accounts.Queries.GetAccountDetails;
+using AuthService.Core.Features.Accounts.Queries.ListAccounts;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Core.Abstractions;
 using Godleback.Shared.Framework.Results;
@@ -17,6 +18,7 @@ public static class AdministratorAccountEndpoints
             .RequireAuthorization(policy => policy.RequireRole("Administrator"));
 
         accounts.MapPost("", CreateAccountAsync);
+        accounts.MapGet("", ListAccountsAsync);
         accounts.MapGet("/{accountId:guid}", GetAccountDetailsAsync);
         return app;
     }
@@ -34,6 +36,18 @@ public static class AdministratorAccountEndpoints
         return result.IsFailure
             ? EndpointResults.Error(result.Error)
             : EndpointResults.Created($"/accounts/{result.Value.Id}", result.Value);
+    }
+
+    private static async Task<IResult> ListAccountsAsync(
+        IQueryHandler<ListAccountsQuery, Result<AccountPageDto, Error>> handler,
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        string? role = null)
+    {
+        var result = await handler.Handle(new ListAccountsQuery(page, pageSize, search, role), cancellationToken);
+        return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
     }
 
     private static async Task<IResult> GetAccountDetailsAsync(
