@@ -16,7 +16,7 @@ using Xunit;
 
 namespace AuthService.IntegrationTests;
 
-public sealed partial class AdministratorAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
+public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
     private const string Password = "Secret1!";
     private readonly AuthServiceTestWebFactory _factory;
@@ -296,7 +296,7 @@ public sealed partial class AdministratorAccountTests : IClassFixture<AuthServic
                 _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation),
                 _client.GetAsync($"/accounts/{administrator}", Cancellation),
                 _client.GetAsync("/accounts", Cancellation),
-                _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdate(), Cancellation));
+                _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdateRequest(), Cancellation));
             using var creation = responses[0];
             using var detail = responses[1];
             using var list = responses[2];
@@ -338,7 +338,7 @@ public sealed partial class AdministratorAccountTests : IClassFixture<AuthServic
         using var creation = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
         using var list = await _client.GetAsync("/accounts", Cancellation);
-        using var update = await _client.PutAsJsonAsync($"/accounts/{target}", ValidUpdate(), Cancellation);
+        using var update = await _client.PutAsJsonAsync($"/accounts/{target}", ValidUpdateRequest(), Cancellation);
         foreach (var response in new[] { creation, detail, list, update })
         {
             var messages = await AssertErrorAsync(response, status, errorType);
@@ -377,6 +377,9 @@ public sealed partial class AdministratorAccountTests : IClassFixture<AuthServic
             output.Contains(Convert.ToHexString(tokenHash), StringComparison.OrdinalIgnoreCase))
             .Should().BeFalse("application logs must not contain credential material");
     }
+
+    private static UpdateAccountRequest ValidUpdateRequest() =>
+        new("Анна", "Иванова", "renamed01", "Chef", null, null, null, null);
 
     private static Dictionary<string, string?> ValidRequest() => new()
     {

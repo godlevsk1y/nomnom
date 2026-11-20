@@ -26,16 +26,21 @@ public class Account
         State = AccountState.Active,
     };
 
-    public void ReplaceDetails(Login login, Name name, AccountRole role,
-        string? patronymic, DateOnly? birthDate, string? phoneNumber, string? address)
+    public bool TryReplaceDetails(Login login, Profile profile, AccountRole role, bool hasOtherActiveAdministrator)
     {
+        if (Role == AccountRole.Administrator && role != AccountRole.Administrator && !hasOtherActiveAdministrator)
+        {
+            return false;
+        }
+
         Login = login;
-        Name = name;
+        Name = profile.Name;
         Role = role;
-        Patronymic = patronymic;
-        BirthDate = birthDate;
-        PhoneNumber = phoneNumber;
-        Address = address;
+        Patronymic = profile.Patronymic;
+        BirthDate = profile.BirthDate;
+        PhoneNumber = profile.PhoneNumber;
+        Address = profile.Address;
+        return true;
     }
 
     public void SetPasswordHash(string passwordHash) => PasswordHash = passwordHash;

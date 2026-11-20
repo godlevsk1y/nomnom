@@ -47,7 +47,7 @@ The database stores one login column and enforces an unfiltered unique index on 
 A check constraint requires lowercase logins, including writes made outside the application.
 EF Core 10 cannot configure indexes over complex properties; the migration creates this index explicitly, following DirectoryService.
 Deleted Accounts therefore retain their login reservation.
-The domain provides no login mutation method; EF rejects login changes after saving.
+Administrators can replace an active Account’s login through `PUT /accounts/{accountId}`. The update uses the same normalization and uniqueness rules.
 Identity `PasswordHasher<Account>` stores only salted password hashes.
 The response never contains the hash or submitted credentials.
 JSON property names use lowerCamelCase, including nested Envelope and validation-error properties.

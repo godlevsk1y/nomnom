@@ -28,6 +28,7 @@ public sealed class UpdateAccountHandler(
         var login = Login.Create(command.Login).Value;
         var name = Name.Create(command.FirstName, command.LastName).Value;
         var role = Enum.Parse<AccountRole>(command.Role!);
+        var profile = new Profile(name, command.Patronymic, command.BirthDate, command.PhoneNumber, command.Address);
 
         return await transactionManager.ExecuteAsync<AccountDetailsDto>(async token =>
         {
@@ -38,14 +39,11 @@ public sealed class UpdateAccountHandler(
                 return AccountErrors.NotFound();
             }
 
-            if (account.Role == AccountRole.Administrator && role != AccountRole.Administrator
-                && !await accountsRepository.HasOtherActiveAdministratorAsync(account.Id, token))
+            var hasOtherActiveAdministrator = await accountsRepository.HasOtherActiveAdministratorAsync(account.Id, token);
+            if (!account.TryReplaceDetails(login, profile, role, hasOtherActiveAdministrator))
             {
                 return AccountErrors.LastActiveAdministrator();
             }
-
-            account.ReplaceDetails(login, name, role, command.Patronymic, command.BirthDate,
-                command.PhoneNumber, command.Address);
 
             var save = await transactionManager.SaveChangesAsync(token);
             if (save.IsFailure)

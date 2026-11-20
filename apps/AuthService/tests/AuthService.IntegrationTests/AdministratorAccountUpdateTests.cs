@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AuthService.Contracts.Accounts;
 using AuthService.Domain.Models;
+using AuthService.Domain.ValueObjects;
 using AuthService.Infrastructure.Postgres;
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -14,8 +16,27 @@ using Xunit;
 
 namespace AuthService.IntegrationTests;
 
-public sealed partial class AdministratorAccountTests
+public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
+    private const string Password = "Secret1!";
+    private readonly AuthServiceTestWebFactory _factory;
+    private readonly HttpClient _client;
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    public AdministratorAccountUpdateTests(AuthServiceTestWebFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateRegistrationClient();
+    }
+
+    public async ValueTask InitializeAsync() => await _factory.ResetDatabaseAsync();
+
+    public ValueTask DisposeAsync()
+    {
+        _client.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     [Fact]
     public async Task Administrator_can_replace_an_Account_and_its_Profile()
     {
@@ -148,7 +169,7 @@ public sealed partial class AdministratorAccountTests
         newLogin.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadResultAsync(newLogin)).GetProperty("account").GetProperty("id").GetGuid().Should().Be(target);
 
-        using var reuse = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
+        using var reuse = await _client.PostAsJsonAsync("/accounts", CreateTargetRequest(), Cancellation);
         reuse.StatusCode.Should().Be(HttpStatusCode.Created);
         (await ReadResultAsync(reuse)).GetProperty("id").GetGuid().Should().NotBe(target);
     }
@@ -167,7 +188,7 @@ public sealed partial class AdministratorAccountTests
         var deletedError = await AssertErrorAsync(deleted, HttpStatusCode.NotFound, "NotFound");
         JsonElement.DeepEquals(missingError, deletedError).Should().BeTrue();
         deletedError[0].GetProperty("code").GetString().Should().Be("account.not_found");
-        using var retained = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
+        using var retained = await _client.PostAsJsonAsync("/accounts", CreateTargetRequest(), Cancellation);
         retained.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
@@ -236,7 +257,7 @@ public sealed partial class AdministratorAccountTests
 
         var competitor = competingOperation switch
         {
-            "create" => secondClient.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation),
+            "create" => secondClient.PostAsJsonAsync("/accounts", CreateTargetRequest(), Cancellation),
             "register" => secondClient.PostAsJsonAsync("/register",
                 new RegisterAccountRequest("Анна", "Иванова", "target01", Password, Password), Cancellation),
             _ => secondClient.PutAsJsonAsync($"/accounts/{other}", ValidUpdate("target01"), Cancellation),
@@ -335,7 +356,7 @@ public sealed partial class AdministratorAccountTests
         oldLogin.StatusCode.Should().Be(HttpStatusCode.OK);
         using var newLogin = await owner.PostAsJsonAsync("/login", new LoginRequest("renamed01", Password), Cancellation);
         newLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        using var reuse = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
+        using var reuse = await _client.PostAsJsonAsync("/accounts", CreateTargetRequest(), Cancellation);
         reuse.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
@@ -371,6 +392,9 @@ public sealed partial class AdministratorAccountTests
         return client;
     }
 
+    private static CreateAccountRequest CreateTargetRequest() =>
+        new("Анна", "Иванова", "  TARGET01  ", Password, Password);
+
     private static Dictionary<string, string?> ValidUpdate(string login = "renamed01", string role = "Chef") => new()
     {
         ["FirstName"] = "Анна",
@@ -378,4 +402,60 @@ public sealed partial class AdministratorAccountTests
         ["Login"] = login,
         ["Role"] = role,
     };
+
+    private async Task<Guid> SignInAsAdministratorAsync()
+    {
+        var id = await SeedAccountAsync("admin01", AccountRole.Administrator);
+        var token = await SignInAsync("admin01");
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return id;
+    }
+
+    private async Task SetAccountStateAsync(Guid id, AccountState state)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
+        await db.Accounts.Where(account => account.Id == id)
+            .ExecuteUpdateAsync(updates => updates.SetProperty(account => account.State, state), Cancellation);
+    }
+
+    private static async Task<JsonElement> AssertErrorAsync(
+        HttpResponseMessage response, HttpStatusCode status, string errorType)
+    {
+        response.StatusCode.Should().Be(status);
+        var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        envelope.GetProperty("isError").GetBoolean().Should().BeTrue();
+        envelope.GetProperty("result").ValueKind.Should().Be(JsonValueKind.Null);
+        var error = envelope.GetProperty("error");
+        error.GetProperty("type").GetString().Should().Be(errorType);
+        return error.GetProperty("messages");
+    }
+
+    private async Task<Guid> SeedAccountAsync(string login, AccountRole role)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var account = Account.Create(Login.Create(login).Value, Name.Create("Иван", "Петров").Value, role);
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Account>>();
+        account.SetPasswordHash(hasher.HashPassword(account, Password));
+
+        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(Cancellation);
+        return account.Id;
+    }
+
+    private async Task<string> SignInAsync(string login)
+    {
+        using var response = await _client.PostAsJsonAsync("/login", new LoginRequest(login, Password), Cancellation);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await ReadResultAsync(response)).GetProperty("token").GetString()!;
+    }
+
+    private static async Task<JsonElement> ReadResultAsync(HttpResponseMessage response)
+    {
+        var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        envelope.GetProperty("isError").GetBoolean().Should().BeFalse();
+        envelope.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
+        return envelope.GetProperty("result");
+    }
 }
