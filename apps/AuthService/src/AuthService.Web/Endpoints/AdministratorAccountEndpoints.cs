@@ -1,5 +1,6 @@
 using AuthService.Contracts.Accounts;
 using AuthService.Core.Features.Accounts.Commands.CreateAccount;
+using AuthService.Core.Features.Accounts.Commands.DeleteAccount;
 using AuthService.Core.Features.Accounts.Commands.ReplaceAccountPassword;
 using AuthService.Core.Features.Accounts.Commands.UpdateAccount;
 using AuthService.Core.Features.Accounts.Queries.GetAccountDetails;
@@ -24,6 +25,7 @@ public static class AdministratorAccountEndpoints
         accounts.MapGet("/{accountId:guid}", GetAccountDetailsAsync);
         accounts.MapPut("/{accountId:guid}", UpdateAccountAsync);
         accounts.MapPut("/{accountId:guid}/password", ReplaceAccountPasswordAsync);
+        accounts.MapDelete("/{accountId:guid}", DeleteAccountAsync);
         return app;
     }
 
@@ -63,6 +65,15 @@ public static class AdministratorAccountEndpoints
     {
         var command = new ReplaceAccountPasswordCommand(accountId, request.Password, request.PasswordConfirmation);
         var result = await handler.Handle(command, cancellationToken);
+        return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
+    }
+
+    private static async Task<IResult> DeleteAccountAsync(
+        Guid accountId,
+        ICommandHandler<DeleteAccountCommand, DeleteAccountResponse> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.Handle(new DeleteAccountCommand(accountId), cancellationToken);
         return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
     }
 

@@ -17,6 +17,9 @@ public static class AccountErrors
     public static Error LastActiveAdministrator() => Error.Conflict(
         new ErrorMessage("account.administrator.last_active", "Нельзя изменить роль последнего активного администратора."));
 
+    public static Error CannotDeleteLastActiveAdministrator() => Error.Conflict(
+        new ErrorMessage("account.administrator.last_active", "Нельзя удалить последнего активного администратора."));
+
     public static Error LoginUnavailable() => Error.Conflict(
         new ErrorMessage("account.login.unavailable", "Этот логин уже занят.", nameof(Account.Login)));
 }

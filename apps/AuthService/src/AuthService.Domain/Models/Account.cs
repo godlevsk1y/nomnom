@@ -11,6 +11,10 @@ public class Account
     public AccountRole Role { get; private set; }
     public AccountState State { get; private set; }
 
+    // A legacy deleted Account with no timestamp stays ineligible for cleanup.
+    // Otherwise, retention starts here and lasts at least 336 hours.
+    public DateTime? DeletedAt { get; private set; }
+
     private Account() { } // EF Core
 
     public static Account Create(Login login, Name name, AccountRole role) => new()
@@ -32,6 +36,18 @@ public class Account
         Login = login;
         Name = name;
         Role = role;
+        return true;
+    }
+
+    public bool TryMarkDeleted(DateTime deletedAtUtc, bool hasOtherActiveAdministrator)
+    {
+        if (State != AccountState.Active || (Role == AccountRole.Administrator && !hasOtherActiveAdministrator))
+        {
+            return false;
+        }
+
+        State = AccountState.Deleted;
+        DeletedAt = deletedAtUtc;
         return true;
     }
 

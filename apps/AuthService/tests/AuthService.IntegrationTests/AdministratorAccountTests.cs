@@ -298,12 +298,14 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
                 _client.GetAsync($"/accounts/{administrator}", Cancellation),
                 _client.GetAsync("/accounts", Cancellation),
                 _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdateRequest(), Cancellation),
-                _client.PutAsJsonAsync($"/accounts/{administrator}/password", ValidPasswordRequest(), Cancellation));
+                _client.PutAsJsonAsync($"/accounts/{administrator}/password", ValidPasswordRequest(), Cancellation),
+                _client.DeleteAsync($"/accounts/{administrator}", Cancellation));
             using var creation = responses[0];
             using var detail = responses[1];
             using var list = responses[2];
             using var update = responses[3];
             using var password = responses[4];
+            using var deletion = responses[5];
             foreach (var response in responses)
             {
                 var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
