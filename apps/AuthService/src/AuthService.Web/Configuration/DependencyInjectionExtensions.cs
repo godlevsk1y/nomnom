@@ -29,6 +29,7 @@ public static class DependencyInjectionExtensions
         });
         services.AddOpenApi();
         services.AddRegistrationRateLimit(configuration);
+        services.AddLoginRateLimit(configuration);
         services.AddHealthCheckEndpoints(configuration);
 
         services.Configure<RouteOptions>(options =>

@@ -2,7 +2,8 @@
 
 AuthService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
 AuthService owns Accounts, Profiles, credentials, roles, and sessions.
-Registration is the first implemented feature; sign-in, sessions, and Administrator provisioning remain separate work.
+Registration and sign-in are implemented.
+Session validation, sign-out, and Administrator provisioning remain separate work.
 
 `Core/Features/Accounts/Commands/RegisterAccount` follows the owner's [DirectoryService feature style](https://github.com/godlevsk1y/not-crm/tree/main/backend/DirectoryService).
 Domain owns login, name, and password rules.
@@ -59,6 +60,53 @@ Counters reside in one process and reset after restart; clients sharing an IP sh
 Forwarded client-IP headers are not trusted.
 Multiple Accounts instances require a shared limiter design.
 
+## Sign-in
+
+`POST /login` accepts a login and password:
+
+```json
+{
+  "login": "Chef01",
+  "password": "Example1!"
+}
+```
+
+The `LoginAccount` vertical slice follows registration's command, validator, handler, and repository pattern.
+Login normalization trims surrounding whitespace and ignores case.
+Sign-in validates the password through Domain `PasswordRules` before verifying its exact value.
+The password requires at least six characters, an uppercase letter, a digit, and one of `! @ # $ % ^`.
+Missing or invalid input returns HTTP 400 with field errors.
+Unknown login, incorrect password, and deleted Account return the same HTTP 401 error: `account.credentials.invalid`, «Неверный логин или пароль».
+HTTP 401 includes `WWW-Authenticate: Bearer`.
+
+Successful sign-in returns HTTP 200 with `Envelope<LoginResponse>` containing `token`, `expiresAt`, and `account`.
+The Account summary contains its stable identity, normalized login, first and last names, current role, and active state.
+All three roles can sign in.
+The response uses `Cache-Control: no-store` and creates no cookie.
+
+Each successful sign-in creates an independent PostgreSQL session without ending existing sessions.
+The token encodes 32 cryptographically random bytes as Base64url without padding.
+The database stores only its SHA-256 hash behind a unique index.
+Each session stores its stable identity, Account reference, UTC creation time, and expiration exactly 720 hours later.
+Server time comes from `TimeProvider`; activity does not update stored deadlines.
+The raw token appears only in the successful sign-in response.
+Application logs exclude passwords, tokens, and Authorization headers.
+
+The sign-in transaction locks the Account row before checking its state and password.
+It saves any password-hash upgrade together with the new session and returns the token only after commit.
+Future password changes and Account deletion must acquire the same row lock before checking credentials or changing sessions.
+Temporary PostgreSQL failures return HTTP 503 without a token; unexpected failures retain HTTP 500.
+Clients must not automatically repeat sign-in when its outcome is unknown.
+
+`LoginRateLimitOptions:PermitLimit` defaults to 10; `LoginRateLimitOptions:Window` defaults to `00:01:00`.
+Both settings require positive values and validate at startup.
+The per-IP fixed-window policy has no queue and runs before password verification.
+Its counters are independent of registration; HTTP 429 includes an error Envelope and `Retry-After` in seconds.
+Counters reside in one process, reset after restart, and share the existing trusted-IP rules described above.
+
+This slice exposes no session-validation or sign-out routes and changes no Desktop files.
+Production deployments must protect credentials and token-bearing responses with TLS.
+
 ## Typed communication
 
 Backend consumers call `services.AddAuthService(configuration)` from `AuthService.Contracts.Communication.Http`.
@@ -75,6 +123,8 @@ Configure both settings:
 
 Startup rejects missing settings, non-HTTP(S) absolute addresses, and timeouts outside `(0, 2147483647 ms]`.
 `IAuthServiceCommunication.RegisterAccountAsync` returns `Result<AccountDto, Error>` and accepts caller cancellation.
+`IAuthServiceCommunication.LoginAccountAsync` returns `Result<LoginResponse, Error>` with the same cancellation and transport behavior.
+Sign-in accepts Administrator responses; registration still accepts only Chef or Manager responses.
 The adapter preserves remote business errors and distinguishes `auth.invalid_response`, `auth.timeout`, and `auth.unavailable`.
 It passes caller cancellation through and never retries writes automatically.
 Timeout and connection errors explain that saving was not confirmed.
@@ -96,6 +146,9 @@ dotnet test apps/AuthService/AuthService.slnx --configuration Release
 ```
 
 Tests cover registration validation, public roles, reserved and concurrent logins, malformed JSON, Envelope responses, and the sixth-request limit.
+Sign-in tests cover normalization, mandatory input, credential errors, deleted Accounts, fixed expiration, independent tokens, current roles, and older password hashes.
+They also cover failed session persistence, the eleventh-request limit, independent rate-limit policies, and the typed sign-in operation.
+These tests do not verify session use, expiration enforcement, or revocation; those operations are outside this slice.
 They exercise the production typed adapter against AuthService for successful responses and remote conflicts.
 They do not verify Desktop, deployment orchestration, or the adapter's transport-failure branches.
 
@@ -114,7 +167,7 @@ Use `infra/compose.yaml` for Production; it publishes only Seq and keeps API and
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
 Configure `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD` in `.env`.
-Compose assembles the connection string for both the application and its migration container.
+Compose interpolates the connection string directly for both the application and its migration container.
 See the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings) for details.
 Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
 Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
@@ -147,13 +200,13 @@ PostgreSQL and Seq use persistent volumes.
 ## Configuration and startup order
 
 The PostgreSQL registration reads `ConnectionStrings:AuthServiceDbContext` and passes its value to `NpgsqlDataSourceBuilder`.
-The Compose entrypoint creates the equivalent `ConnectionStrings__AuthServiceDbContext` environment variable before starting the application or bundle.
+Compose passes the assembled value directly through the `ConnectionStrings__AuthServiceDbContext` environment variable.
 It uses `Host=postgres`, `AUTH_DB_NAME`, `AUTH_DB_USER`, and `AUTH_DB_PASSWORD`.
 No complete connection string is required in `.env`.
 
-Compose maps these values to `Database__Host`, `Database__Name`, `Database__User`, and `Database__Password` inside the container.
-The entrypoint quotes the password for Npgsql and doubles embedded double quotes, preserving delimiters, dollar signs, whitespace, and newlines.
-It then replaces the shell with the original application or bundle command through `exec`.
+The connection string quotes the password for Npgsql, preserving semicolons, dollar signs, whitespace, and newlines.
+Service database passwords must not contain double quotes because Compose does not escape them.
+Containers use the application and migration entrypoints defined in their Dockerfiles.
 The application itself reads the assembled connection string and does not combine individual database settings.
 Compose rejects missing or empty required database settings before container creation.
 Compose runs Web with an init process so an unhandled startup exception terminates its container.
@@ -170,7 +223,7 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The single `CreateAccounts` migration creates the Account table, its primary key, and the unique index on login.
+The `CreateAccounts` migration creates the Account table, its primary key, and the unique index on login.
 It stores Login and Name through complex-property mappings, without a separate normalized-login column.
 A check constraint enforces lowercase logins.
 The migration container applies it before Web starts.
@@ -178,6 +231,10 @@ This consolidated migration targets a fresh database.
 Development databases containing earlier migration IDs from this branch require recreation before applying this migration.
 Repeated bundle execution uses EF migration history and preserves Account data.
 Rolling back this migration drops the Account table and its data.
+
+The additive `CreateSessions` migration creates the sessions table, Account foreign key, and unique token-hash index.
+It preserves existing Accounts.
+Rolling back `CreateSessions` removes all sessions but preserves Accounts.
 
 To execute the bundle again against the existing database:
 

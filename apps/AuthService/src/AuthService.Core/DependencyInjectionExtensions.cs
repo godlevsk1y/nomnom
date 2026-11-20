@@ -12,6 +12,7 @@ public static class DependencyInjectionExtensions
     {
         services.AddHandlersAndValidators(typeof(DependencyInjectionExtensions).Assembly);
         services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+        services.AddSingleton(TimeProvider.System);
         return services;
     }
 }

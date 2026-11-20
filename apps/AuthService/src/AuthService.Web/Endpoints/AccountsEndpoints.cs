@@ -1,8 +1,10 @@
 using AuthService.Contracts.Accounts;
 using AuthService.Core.Features.Accounts.Commands.RegisterAccount;
+using AuthService.Core.Features.Accounts.Commands.LoginAccount;
 using AuthService.Web.Configuration;
 using Godleback.Shared.Core.Abstractions;
 using Godleback.Shared.Framework.Results;
+using Godleback.Shared.Kernel.Errors;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AuthService.Web.Endpoints;
@@ -11,9 +13,33 @@ public static class AccountsEndpoints
 {
     public static WebApplication MapAccountsEndpoints(this WebApplication app)
     {
-        app.MapPost("/register", RegisterAccountAsync)
+        app.MapPost("register", RegisterAccountAsync)
             .RequireRateLimiting(RegistrationRateLimitOptions.PolicyName);
+        app.MapPost("login", LoginAsync)
+            .RequireRateLimiting(LoginRateLimitOptions.PolicyName);
         return app;
+    }
+
+    private static async Task<IResult> LoginAsync(
+        [FromBody] LoginRequest request,
+        [FromServices] ICommandHandler<LoginAccountCommand, LoginResponse> handler,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var command = new LoginAccountCommand(request.Login, request.Password);
+
+        var result = await handler.Handle(command, cancellationToken);
+        if (result.IsFailure)
+        {
+            if (result.Error.Type == ErrorType.Unauthorized)
+            {
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+            }
+            return EndpointResults.Error(result.Error);
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        return EndpointResults.Ok(result.Value);
     }
 
     private static async Task<IResult> RegisterAccountAsync(
