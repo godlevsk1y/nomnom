@@ -1,5 +1,6 @@
 using AuthService.Core.Database;
 using AuthService.Core.Features.Accounts;
+using AuthService.Core.Features.Sessions;
 using AuthService.Infrastructure.Postgres.Repositories;
 using AuthService.Infrastructure.Postgres.Transactions;
 using Godleback.Shared.Core.Database;
@@ -31,6 +32,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IDbConnectionFactory, NpgsqlConnectionFactory>();
 
         services.AddScoped<IAccountsRepository, AccountsRepository>();
+        services.AddScoped<ISessionsRepository, SessionsRepository>();
         services.AddScoped<ITransactionManager, TransactionManager>();
         return services;
     }

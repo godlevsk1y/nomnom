@@ -8,4 +8,7 @@ public interface IAuthServiceCommunication
 {
     Task<Result<AccountDto, Error>> RegisterAccountAsync(
         RegisterAccountRequest request, CancellationToken cancellationToken);
+
+    Task<Result<LoginResponse, Error>> LoginAccountAsync(
+        LoginRequest request, CancellationToken cancellationToken);
 }

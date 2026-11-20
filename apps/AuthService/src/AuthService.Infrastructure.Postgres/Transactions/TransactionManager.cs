@@ -39,7 +39,7 @@ public partial class TransactionManager : ITransactionManager
         catch (Exception ex)
         {
             LogBeginTransactionFailed(ex);
-            return GeneralErrors.Internal();
+            return PostgresExceptionMapper.Map(ex) ?? GeneralErrors.Internal();
         }
     }
 

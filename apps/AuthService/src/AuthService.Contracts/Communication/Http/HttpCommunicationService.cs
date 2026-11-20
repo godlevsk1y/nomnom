@@ -67,6 +67,60 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
         }
     }
 
+    public async Task<Result<LoginResponse, Error>> LoginAccountAsync(
+        LoginRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync("login", request, cancellationToken);
+            var envelope = await response.Content.ReadFromJsonAsync<Envelope<LoginResponse>>(cancellationToken);
+            if (envelope is null)
+            {
+                return CommunicationErrors.InvalidResponse();
+            }
+
+            if (envelope.Error is { } error)
+            {
+                return !response.IsSuccessStatusCode && IsValidError(error, response.StatusCode)
+                    ? error : CommunicationErrors.InvalidResponse();
+            }
+
+            return response.StatusCode == HttpStatusCode.OK && envelope.Result is { } result &&
+                   result.Token is { Length: 43 } && result.Token.All(character =>
+                       char.IsAsciiLetterOrDigit(character) || character is '-' or '_') &&
+                   result.ExpiresAt != default && result.Account is { } account && IsValidSignedInAccount(account)
+                ? result : CommunicationErrors.InvalidResponse();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogLoginTimeout();
+            return CommunicationErrors.Timeout();
+        }
+        catch (HttpRequestException)
+        {
+            LogLoginUnavailable();
+            return CommunicationErrors.ServiceUnavailable();
+        }
+        catch (IOException)
+        {
+            LogLoginUnavailable();
+            return CommunicationErrors.ServiceUnavailable();
+        }
+        catch (JsonException)
+        {
+            return CommunicationErrors.InvalidResponse();
+        }
+        catch (NotSupportedException)
+        {
+            return CommunicationErrors.InvalidResponse();
+        }
+    }
+
+    private static bool IsValidSignedInAccount(AccountDto account) =>
+        account.Id != Guid.Empty && !string.IsNullOrWhiteSpace(account.Login) &&
+        !string.IsNullOrWhiteSpace(account.FirstName) && !string.IsNullOrWhiteSpace(account.LastName) &&
+        account.Role is "Chef" or "Manager" or "Administrator" && account.State == "Active";
+
     private static bool IsValidAccount(AccountDto account) =>
         account.Id != Guid.Empty && !string.IsNullOrWhiteSpace(account.Login) &&
         !string.IsNullOrWhiteSpace(account.FirstName) && !string.IsNullOrWhiteSpace(account.LastName) &&
@@ -100,4 +154,10 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
 
     [LoggerMessage(LogLevel.Warning, "Accounts is unavailable; registration saving was not confirmed")]
     private partial void LogAccountsUnavailable();
+
+    [LoggerMessage(LogLevel.Warning, "Accounts sign-in timed out; session creation was not confirmed")]
+    private partial void LogLoginTimeout();
+
+    [LoggerMessage(LogLevel.Warning, "Accounts is unavailable; session creation was not confirmed")]
+    private partial void LogLoginUnavailable();
 }

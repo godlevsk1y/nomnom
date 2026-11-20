@@ -27,10 +27,17 @@ public sealed class AuthServiceTestWebFactory : WebApplicationFactory<Program>, 
         builder.UseSetting($"ConnectionStrings:{nameof(AuthServiceDbContext)}", _postgres.GetConnectionString());
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new SignInTimeProvider());
             services.RemoveAll<DbContextOptions<AuthServiceDbContext>>();
             services.AddDbContext<AuthServiceDbContext>(options => options.UseNpgsql(_postgres.GetConnectionString()));
             services.AddTransient<IStartupFilter, ClientIpStartupFilter>();
         });
+    }
+
+    private sealed class SignInTimeProvider : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
     }
 
     public async ValueTask InitializeAsync()

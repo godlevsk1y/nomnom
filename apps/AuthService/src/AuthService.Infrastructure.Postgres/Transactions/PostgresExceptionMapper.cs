@@ -18,6 +18,11 @@ internal static class PostgresExceptionMapper
                 ConstraintName: AccountConfiguration.LoginUniqueIndexName,
             },
         } => AccountErrors.LoginUnavailable(),
+        NpgsqlException { IsTransient: true } => AccountErrors.PersistenceUnavailable(),
+        TimeoutException => AccountErrors.PersistenceUnavailable(),
+        DbUpdateException { InnerException: { } innerException } => Map(innerException),
+        // The Npgsql execution strategy wraps transient PostgreSQL errors when retries are disabled.
+        InvalidOperationException { InnerException: { } innerException } => Map(innerException),
         _ => null,
     };
 }

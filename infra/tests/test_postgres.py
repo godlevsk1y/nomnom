@@ -103,9 +103,9 @@ class ComposeConfigurationTests(unittest.TestCase):
         self.assertEqual(postgres["healthcheck"]["start_period"], "30s")
         self.assertIn("pg_isready", " ".join(postgres["healthcheck"]["test"]))
 
-    def test_backends_build_connection_strings_from_database_settings(self) -> None:
+    def test_backends_receive_connection_strings_from_compose(self) -> None:
         for service in SERVICES:
-            self.deployment.values[f"{service}_DB_PASSWORD"] += ';"# = \n'
+            self.deployment.values[f"{service}_DB_PASSWORD"] += ';# = \n'
         override = Path(self.deployment.directory.name) / "probe-images.yaml"
         override.write_text("services:\n" + "".join(
             f"  {name}:\n    image: postgres:18\n    pull_policy: never\n"
@@ -131,21 +131,22 @@ class ComposeConfigurationTests(unittest.TestCase):
                 config = json.loads(result.stdout)
                 for service in SERVICES:
                     key = f"ConnectionStrings__{service.title()}ServiceDbContext"
-                    password = self.deployment.values[f"{service}_DB_PASSWORD"].replace('"', '""')
+                    password = self.deployment.values[f"{service}_DB_PASSWORD"]
                     expected = (
                         f"Host=postgres;Database={self.deployment.values[f'{service}_DB_NAME']};"
                         f"Username={self.deployment.values[f'{service}_DB_USER']};Password=\"{password}\""
                     )
                     for name in (service.lower(), service.lower() + "-migrations"):
                         environment = config["services"][name]["environment"]
-                        self.assertEqual(environment.get("DATABASE_CONNECTION_STRING_KEY"), key)
+                        self.assertIn(key, environment)
+                        self.assertNotIn("DATABASE_CONNECTION_STRING_KEY", environment)
                         self.assertFalse(any(
-                            setting.startswith(("POSTGRES_", "AUTH_", "CATALOG_", "FILE_"))
+                            setting.startswith(("POSTGRES_", "AUTH_", "CATALOG_", "FILE_", "Database__"))
                             for setting in environment
                         ), name)
                         result = self.deployment.compose(
-                            "-f", str(override), "run", "--no-deps", "--rm", name,
-                            "printenv", key, compose_file=ROOT / "infra" / filename,
+                            "-f", str(override), "run", "--no-deps", "--rm", "--entrypoint", "printenv", name,
+                            key, compose_file=ROOT / "infra" / filename,
                         )
                         self.assertEqual(result.returncode, 0, f"{name}: connection-string probe failed")
                         self.assertTrue(
