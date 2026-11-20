@@ -7,8 +7,4 @@ public sealed record UpdateAccountCommand(
     string? FirstName,
     string? LastName,
     string? Login,
-    string? Role,
-    string? Patronymic,
-    DateOnly? BirthDate,
-    string? PhoneNumber,
-    string? Address) : ICommand;
+    string? Role) : ICommand;

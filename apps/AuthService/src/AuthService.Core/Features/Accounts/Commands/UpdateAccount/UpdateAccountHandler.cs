@@ -14,9 +14,9 @@ public sealed class UpdateAccountHandler(
     IAccountsRepository accountsRepository,
     ITransactionManager transactionManager,
     IValidator<UpdateAccountCommand> validator)
-    : ICommandHandler<UpdateAccountCommand, AccountDetailsDto>
+    : ICommandHandler<UpdateAccountCommand, AccountDto>
 {
-    public async Task<Result<AccountDetailsDto, Error>> Handle(
+    public async Task<Result<AccountDto, Error>> Handle(
         UpdateAccountCommand command, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(command, cancellationToken);
@@ -28,9 +28,8 @@ public sealed class UpdateAccountHandler(
         var login = Login.Create(command.Login).Value;
         var name = Name.Create(command.FirstName, command.LastName).Value;
         var role = Enum.Parse<AccountRole>(command.Role!);
-        var profile = new Profile(name, command.Patronymic, command.BirthDate, command.PhoneNumber, command.Address);
 
-        return await transactionManager.ExecuteAsync<AccountDetailsDto>(async token =>
+        return await transactionManager.ExecuteAsync<AccountDto>(async token =>
         {
             await accountsRepository.LockActiveAdministratorChangesAsync(token);
             var account = await accountsRepository.FindActiveByIdForUpdateAsync(command.AccountId, token);
@@ -40,7 +39,7 @@ public sealed class UpdateAccountHandler(
             }
 
             var hasOtherActiveAdministrator = await accountsRepository.HasOtherActiveAdministratorAsync(account.Id, token);
-            if (!account.TryReplaceDetails(login, profile, role, hasOtherActiveAdministrator))
+            if (!account.TryReplaceDetails(login, name, role, hasOtherActiveAdministrator))
             {
                 return AccountErrors.LastActiveAdministrator();
             }
@@ -51,9 +50,8 @@ public sealed class UpdateAccountHandler(
                 return save.Error;
             }
 
-            return new AccountDetailsDto(account.Id, account.Login.Value, account.Name.FirstName,
-                account.Name.LastName, account.Role.ToString(), account.State.ToString(),
-                account.Patronymic, account.BirthDate, account.PhoneNumber, account.Address);
+            return new AccountDto(account.Id, account.Login.Value, account.Name.FirstName,
+                account.Name.LastName, account.Role.ToString(), account.State.ToString());
         }, cancellationToken);
     }
 }

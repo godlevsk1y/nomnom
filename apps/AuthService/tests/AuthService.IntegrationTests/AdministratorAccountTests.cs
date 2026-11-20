@@ -62,16 +62,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         response.Headers.Location.Should().Be(new Uri($"/accounts/{accountId}", UriKind.Relative));
         using var detail = await _client.GetAsync(response.Headers.Location, Cancellation);
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
-        var details = await ReadResultAsync(detail);
-        foreach (var property in created.EnumerateObject())
-        {
-            JsonElement.DeepEquals(details.GetProperty(property.Name), property.Value).Should().BeTrue();
-        }
-
-        foreach (var field in new[] { "patronymic", "birthDate", "phoneNumber", "address" })
-        {
-            details.GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
-        }
+        JsonElement.DeepEquals(await ReadAccountAsync(detail), created).Should().BeTrue();
     }
 
     [Fact]
@@ -379,7 +370,7 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     }
 
     private static UpdateAccountRequest ValidUpdateRequest() =>
-        new("Анна", "Иванова", "renamed01", "Chef", null, null, null, null);
+        new("Анна", "Иванова", "renamed01", "Chef");
 
     private static Dictionary<string, string?> ValidRequest() => new()
     {

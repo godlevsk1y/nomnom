@@ -14,8 +14,5 @@ public sealed class UpdateAccountValidator : AbstractValidator<UpdateAccountComm
         RuleFor(command => command.Role).MustBeAccountRole(nameof(UpdateAccountCommand.Role));
         RuleFor(command => command.FirstName).RejectNullCharacter("account.name.invalid_text");
         RuleFor(command => command.LastName).RejectNullCharacter("account.name.invalid_text");
-        RuleFor(command => command.Patronymic).RejectNullCharacter("account.profile.invalid_text");
-        RuleFor(command => command.PhoneNumber).RejectNullCharacter("account.profile.invalid_text");
-        RuleFor(command => command.Address).RejectNullCharacter("account.profile.invalid_text");
     }
 }

@@ -9,8 +9,6 @@ using AuthService.Infrastructure.Postgres;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -38,7 +36,7 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
     }
 
     [Fact]
-    public async Task Administrator_can_replace_an_Account_and_its_Profile()
+    public async Task Administrator_can_replace_Account_details()
     {
         await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("target01", AccountRole.Administrator);
@@ -46,7 +44,6 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         using var response = await _client.PutAsJsonAsync($"/accounts/{target}", new
         {
             FirstName = " Анна ", LastName = " Иванова ", Login = "  RENAMED01  ", Role = "Manager",
-            Patronymic = "Сергеевна", BirthDate = "1990-04-15", PhoneNumber = "123456", Address = "Москва",
         }, Cancellation);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -57,62 +54,37 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         updated.GetProperty("lastName").GetString().Should().Be("Иванова");
         updated.GetProperty("role").GetString().Should().Be("Manager");
         updated.GetProperty("state").GetString().Should().Be("Active");
-        updated.GetProperty("patronymic").GetString().Should().Be("Сергеевна");
-        updated.GetProperty("birthDate").GetString().Should().Be("1990-04-15");
-        updated.GetProperty("phoneNumber").GetString().Should().Be("123456");
-        updated.GetProperty("address").GetString().Should().Be("Москва");
-        updated.EnumerateObject().Should().HaveCount(10);
+        updated.EnumerateObject().Should().HaveCount(6);
 
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonElement.DeepEquals(await ReadResultAsync(detail), updated).Should().BeTrue();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Omitted_or_null_Profile_values_clear_all_optional_fields(bool sendNulls)
+    [Fact]
+    public async Task Updating_the_same_login_with_different_case_and_spaces_succeeds()
     {
         await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("target01", AccountRole.Chef);
-        var request = ValidUpdate();
-        request["Patronymic"] = "Сергеевна";
-        request["BirthDate"] = "1990-04-15";
-        request["PhoneNumber"] = "123456";
-        request["Address"] = "Москва";
-        using var initial = await _client.PutAsJsonAsync($"/accounts/{target}", request, Cancellation);
-        initial.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var replacement = ValidUpdate("  RENAMED01  ");
-        if (sendNulls)
-        {
-            foreach (var field in new[] { "Patronymic", "BirthDate", "PhoneNumber", "Address" })
-            {
-                replacement[field] = null;
-            }
-        }
+        using var response = await _client.PutAsJsonAsync(
+            $"/accounts/{target}", ValidUpdate("  TARGET01  ", "Manager"), Cancellation);
 
-        using var response = await _client.PutAsJsonAsync($"/accounts/{target}", replacement, Cancellation);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await ReadResultAsync(response);
-        updated.GetProperty("login").GetString().Should().Be("renamed01");
-        foreach (var field in new[] { "patronymic", "birthDate", "phoneNumber", "address" })
-        {
-            updated.GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
-        }
-
-        using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
-        JsonElement.DeepEquals(await ReadResultAsync(detail), updated).Should().BeTrue();
+        var result = await ReadResultAsync(response);
+        result.GetProperty("id").GetGuid().Should().Be(target);
+        result.GetProperty("login").GetString().Should().Be("target01");
+        result.GetProperty("role").GetString().Should().Be("Manager");
     }
 
     [Theory]
     [InlineData("FirstName", null)]
+    [InlineData("FirstName", "Анна\0")]
     [InlineData("LastName", " ")]
     [InlineData("Login", "bad/login")]
     [InlineData("Role", null)]
     [InlineData("Role", "2")]
     [InlineData("Role", "administrator")]
-    [InlineData("Address", "bad\0address")]
     public async Task Invalid_updates_leave_Account_details_unchanged(string field, string? value)
     {
         await SignInAsAdministratorAsync();
@@ -291,10 +263,9 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("target01", AccountRole.Chef);
         var first = ValidUpdate("first01", "Manager");
-        first["Address"] = "Москва";
+        first["LastName"] = "Смирнова";
         var second = ValidUpdate("second01", "Chef");
         second["FirstName"] = "Мария";
-        second["PhoneNumber"] = "123456";
 
         var responses = await Task.WhenAll(
             _client.PutAsJsonAsync($"/accounts/{target}", first, Cancellation),
@@ -304,11 +275,15 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         firstResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         secondResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var firstSaved = await ReadResultAsync(firstResponse);
-        firstSaved.GetProperty("address").GetString().Should().Be("Москва");
-        firstSaved.GetProperty("phoneNumber").ValueKind.Should().Be(JsonValueKind.Null);
+        firstSaved.GetProperty("firstName").GetString().Should().Be("Анна");
+        firstSaved.GetProperty("lastName").GetString().Should().Be("Смирнова");
+        firstSaved.GetProperty("login").GetString().Should().Be("first01");
+        firstSaved.GetProperty("role").GetString().Should().Be("Manager");
         var secondSaved = await ReadResultAsync(secondResponse);
-        secondSaved.GetProperty("address").ValueKind.Should().Be(JsonValueKind.Null);
-        secondSaved.GetProperty("phoneNumber").GetString().Should().Be("123456");
+        secondSaved.GetProperty("firstName").GetString().Should().Be("Мария");
+        secondSaved.GetProperty("lastName").GetString().Should().Be("Иванова");
+        secondSaved.GetProperty("login").GetString().Should().Be("second01");
+        secondSaved.GetProperty("role").GetString().Should().Be("Chef");
 
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
         var current = await ReadResultAsync(detail);
@@ -335,7 +310,6 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         try
         {
             var request = ValidUpdate(role: "Manager");
-            request["Address"] = "Москва";
             using var response = await _client.PutAsJsonAsync($"/accounts/{target}", request, Cancellation);
             var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
             messages[0].GetProperty("code").GetString().Should().Be("account.persistence.unavailable");
@@ -358,30 +332,6 @@ public sealed class AdministratorAccountUpdateTests : IClassFixture<AuthServiceT
         newLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var reuse = await _client.PostAsJsonAsync("/accounts", CreateTargetRequest(), Cancellation);
         reuse.StatusCode.Should().Be(HttpStatusCode.Conflict);
-    }
-
-    [Fact]
-    public async Task Profile_migration_preserves_existing_Accounts_and_sessions()
-    {
-        await SignInAsAdministratorAsync();
-        var target = await SeedAccountAsync("target01", AccountRole.Manager);
-        using var owner = await OpenSessionAsync("target01");
-        using var before = await owner.GetAsync("/session", Cancellation);
-
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
-        var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync("20261120064336_CreateSessions", Cancellation);
-        await migrator.MigrateAsync(cancellationToken: Cancellation);
-
-        using var after = await owner.GetAsync("/session", Cancellation);
-        after.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement.DeepEquals(await ReadResultAsync(before), await ReadResultAsync(after)).Should().BeTrue();
-        using var login = await owner.PostAsJsonAsync("/login", new LoginRequest("target01", Password), Cancellation);
-        login.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadResultAsync(login)).GetProperty("account").GetProperty("id").GetGuid().Should().Be(target);
-        using var update = await _client.PutAsJsonAsync($"/accounts/{target}", ValidUpdate(), Cancellation);
-        update.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     private async Task<HttpClient> OpenSessionAsync(string login)

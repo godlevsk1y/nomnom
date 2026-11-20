@@ -8,10 +8,6 @@ public class Account
     public Login Login { get; private set; } = null!;
     public string PasswordHash { get; private set; } = null!;
     public Name Name { get; private set; } = null!;
-    public string? Patronymic { get; private set; }
-    public DateOnly? BirthDate { get; private set; }
-    public string? PhoneNumber { get; private set; }
-    public string? Address { get; private set; }
     public AccountRole Role { get; private set; }
     public AccountState State { get; private set; }
 
@@ -26,7 +22,7 @@ public class Account
         State = AccountState.Active,
     };
 
-    public bool TryReplaceDetails(Login login, Profile profile, AccountRole role, bool hasOtherActiveAdministrator)
+    public bool TryReplaceDetails(Login login, Name name, AccountRole role, bool hasOtherActiveAdministrator)
     {
         if (Role == AccountRole.Administrator && role != AccountRole.Administrator && !hasOtherActiveAdministrator)
         {
@@ -34,12 +30,8 @@ public class Account
         }
 
         Login = login;
-        Name = profile.Name;
+        Name = name;
         Role = role;
-        Patronymic = profile.Patronymic;
-        BirthDate = profile.BirthDate;
-        PhoneNumber = profile.PhoneNumber;
-        Address = profile.Address;
         return true;
     }
 
