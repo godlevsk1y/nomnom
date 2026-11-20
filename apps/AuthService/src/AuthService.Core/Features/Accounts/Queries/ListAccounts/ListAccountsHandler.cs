@@ -58,12 +58,7 @@ public sealed partial class ListAccountsHandler(
                 LIMIT @PageSize OFFSET @Offset
             )
             SELECT totals.total_count,
-                   page.id AS "Id",
-                   page.login AS "Login",
-                   page.first_name AS "FirstName",
-                   page.last_name AS "LastName",
-                   page.role AS "Role",
-                   page.state AS "State"
+                   page.id, page.login, page.first_name, page.last_name, page.role, page.state
             FROM (SELECT count(*) AS total_count FROM filtered) totals
             LEFT JOIN page ON true
             ORDER BY page.last_name, page.first_name, page.id
@@ -93,7 +88,7 @@ public sealed partial class ListAccountsHandler(
                         Role: role,
                         State: state);
                 },
-                splitOn: "Id, Login, FirstName, LastName, Role, State");
+                splitOn: "id, login, first_name, last_name, role, state");
 
             return new AccountPageDto(
                 accounts.OfType<AccountDto>().ToArray(),
