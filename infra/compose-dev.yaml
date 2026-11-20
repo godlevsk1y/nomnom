@@ -1,5 +1,6 @@
 services:
   postgres:
+    container_name: postgres
     image: postgres:18
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -21,15 +22,15 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 30s
 
   seq:
+    container_name: seq
     image: datalust/seq:2026.1
-    profiles: [auth, catalog, file]
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
@@ -39,7 +40,7 @@ services:
       - seq_data:/data
 
   auth-migrations:
-    profiles: [auth]
+    container_name: auth-migrations
     build:
       context: ..
       dockerfile: apps/AuthService/Dockerfile
@@ -56,8 +57,8 @@ services:
         condition: service_healthy
     restart: "no"
 
-  auth:
-    profiles: [auth]
+  auth-service:
+    container_name: auth-service
     init: true
     build:
       context: ..
@@ -80,14 +81,23 @@ services:
     ports:
       - "${AUTH_API_HOST:-127.0.0.1}:${AUTH_API_PORT:-5101}:8080"
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "--max-time",
+          "4",
+          "http://localhost:8080/health/ready",
+        ]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 30s
 
   catalog-migrations:
-    profiles: [catalog]
+    container_name: catalog-migrations
     build:
       context: ..
       dockerfile: apps/CatalogService/Dockerfile
@@ -104,8 +114,8 @@ services:
         condition: service_healthy
     restart: "no"
 
-  catalog:
-    profiles: [catalog]
+  catalog-service:
+    container_name: catalog-service
     init: true
     build:
       context: ..
@@ -128,13 +138,22 @@ services:
     ports:
       - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "--max-time",
+          "4",
+          "http://localhost:8080/health/ready",
+        ]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 30s
   file-migrations:
-    profiles: [file]
+    container_name: file-migrations
     build:
       context: ..
       dockerfile: apps/FileService/Dockerfile
@@ -151,8 +170,8 @@ services:
         condition: service_healthy
     restart: "no"
 
-  file:
-    profiles: [file]
+  file-service:
+    container_name: file-service
     init: true
     build:
       context: ..
@@ -175,11 +194,36 @@ services:
     ports:
       - "${FILE_API_HOST:-127.0.0.1}:${FILE_API_PORT:-5103}:8080"
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/health/ready"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "--max-time",
+          "4",
+          "http://localhost:8080/health/ready",
+        ]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  nginx:
+    container_name: nginx
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      file-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+    restart: always
 
 volumes:
   postgres_data:

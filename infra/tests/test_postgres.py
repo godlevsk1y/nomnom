@@ -110,13 +110,12 @@ class ComposeConfigurationTests(unittest.TestCase):
         override.write_text("services:\n" + "".join(
             f"  {name}:\n    image: postgres:18\n    pull_policy: never\n"
             for service in SERVICES
-            for name in (service.lower(), service.lower() + "-migrations")
+            for name in (service.lower() + "-service", service.lower() + "-migrations")
         ))
 
         def cleanup() -> None:
             result = self.deployment.compose(
-                "-f", str(override), "--profile", "auth", "--profile", "catalog",
-                "--profile", "file", "down", "--volumes", "--remove-orphans",
+                "-f", str(override), "down", "--volumes", "--remove-orphans",
             )
             self.assertEqual(result.returncode, 0, "Could not remove connection-string probe resources")
 
@@ -124,11 +123,16 @@ class ComposeConfigurationTests(unittest.TestCase):
         for filename in ("compose.yaml", "compose-dev.yaml"):
             with self.subTest(compose_file=filename):
                 result = self.deployment.compose(
-                    "--profile", "auth", "--profile", "catalog", "--profile", "file",
                     "config", "--format", "json", compose_file=ROOT / "infra" / filename,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 config = json.loads(result.stdout)
+                self.assertEqual(set(config["services"]), {
+                    "postgres", "seq", "nginx",
+                    "auth-service", "auth-migrations",
+                    "catalog-service", "catalog-migrations",
+                    "file-service", "file-migrations",
+                })
                 for service in SERVICES:
                     key = f"ConnectionStrings__{service.title()}ServiceDbContext"
                     password = self.deployment.values[f"{service}_DB_PASSWORD"]
@@ -136,7 +140,7 @@ class ComposeConfigurationTests(unittest.TestCase):
                         f"Host=postgres;Database={self.deployment.values[f'{service}_DB_NAME']};"
                         f"Username={self.deployment.values[f'{service}_DB_USER']};Password=\"{password}\""
                     )
-                    for name in (service.lower(), service.lower() + "-migrations"):
+                    for name in (service.lower() + "-service", service.lower() + "-migrations"):
                         environment = config["services"][name]["environment"]
                         self.assertIn(key, environment)
                         self.assertNotIn("DATABASE_CONNECTION_STRING_KEY", environment)
@@ -177,7 +181,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
         cls.deployment = ComposeEnvironment()
         cls.addClassCleanup(cls.deployment.close)
         cls.addClassCleanup(cls.cleanup_deployment)
-        result = cls.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120")
+        result = cls.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120", "postgres")
         if result.returncode:
             raise AssertionError("Isolated PostgreSQL startup failed: " + result.stderr)
 
@@ -264,7 +268,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
 
         result = self.deployment.compose("restart", "postgres")
         self.assertEqual(result.returncode, 0, result.stderr)
-        result = self.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120")
+        result = self.deployment.compose("up", "-d", "--wait", "--wait-timeout", "120", "postgres")
         self.assertEqual(result.returncode, 0, result.stderr)
         for service in SERVICES:
             self.assert_sql(service, "SELECT message FROM public.acceptance_sentinel;", "retained across restarts")
@@ -279,7 +283,7 @@ class PostgresAcceptanceTests(unittest.TestCase):
             changed[f"{service}_DB_NAME"] += "_changed"
             changed[f"{service}_DB_USER"] += "_changed"
         result = self.deployment.compose(
-            "up", "-d", "--wait", "--wait-timeout", "120", values=changed,
+            "up", "-d", "--wait", "--wait-timeout", "120", "postgres", values=changed,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         for service in SERVICES:

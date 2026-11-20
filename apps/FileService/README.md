@@ -17,7 +17,7 @@ dotnet build apps/FileService/FileService.slnx
 ## Start with Compose
 
 These commands use `infra/compose-dev.yaml`, which runs ASP.NET Core services in Development and publishes API and PostgreSQL ports.
-Use `infra/compose.yaml` for Production; it publishes only Seq and keeps API and PostgreSQL ports inside the Compose network.
+Use `infra/compose.yaml` for Production. The API and PostgreSQL ports stay inside the Compose network.
 
 Complete the [local environment setup](../../docs/local-development.md#initial-setup) before startup.
 Configure `FILE_DB_NAME`, `FILE_DB_USER`, and `FILE_DB_PASSWORD` in `.env`.
@@ -28,20 +28,18 @@ Docker uses this variable through a BuildKit secret during package restoration a
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file config --quiet
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml config --quiet
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180
 ```
 
-Alternatively, select `file` explicitly; Compose starts its dependencies automatically.
+To start only `file-service` and its dependencies, select the service by name.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180 file
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file ps -a
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file logs file-migrations file
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180 file-service
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml ps -a
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml logs file-migrations file-service
 ```
 
-Without any backend profile or explicit service selection, Compose starts PostgreSQL only.
-This preserves the existing infrastructure checks and standalone PostgreSQL workflow.
 API publication defaults to `127.0.0.1:5103`; `FILE_API_HOST` and `FILE_API_PORT` override these values.
 
 Seq publishes its UI and HTTP ingestion endpoint at `http://127.0.0.1:5341`, with authentication disabled for this local environment.
@@ -84,7 +82,7 @@ dotnet run --project apps/FileService/src/FileService.Web
 The launch profile opens `http://localhost:5103/scalar/`.
 
 The Dockerfile builds separate `final` and `migrator` images from a shared `runtime-base`, without another application project.
-`file-migrations` waits for healthy PostgreSQL; `file` waits for successful bundle completion.
+`file-migrations` waits for healthy PostgreSQL. `file-service` waits for successful bundle completion.
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
@@ -96,7 +94,7 @@ Add real migrations only when a later task requires them.
 To execute the bundle again against the existing database:
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file run --rm file-migrations
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml run --rm file-migrations
 ```
 
 ## Health checks and logging
@@ -121,7 +119,7 @@ OpenAPI and Scalar are available only outside Production, as in the supplied app
 ## Stop
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile file down
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml down
 ```
 
 This command retains database and Seq volumes.
