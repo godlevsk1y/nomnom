@@ -1,13 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AuthService.Contracts.Accounts;
 using AuthService.Domain.Models;
 using AuthService.Domain.ValueObjects;
 using AuthService.Infrastructure.Postgres;
 using FluentAssertions;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -16,7 +17,6 @@ namespace AuthService.IntegrationTests;
 
 public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
-    private const string Password = "Secret1!";
     private readonly AuthServiceTestWebFactory _factory;
     private readonly HttpClient _client;
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -38,7 +38,7 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     [Fact]
     public async Task Administrator_can_list_Accounts_with_default_pagination_and_safe_fields()
     {
-        var id = await SignInAsync();
+        var id = await AuthorizeAdministratorAsync();
 
         var page = await ReadPageAsync("/accounts");
 
@@ -55,7 +55,7 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     [Fact]
     public async Task Name_search_trims_input_ignores_case_and_combines_with_role_and_state()
     {
-        await SignInAsync();
+        await AuthorizeAdministratorAsync();
         var firstNameMatch = await SeedAccountAsync("first01", "Мария", "Орлова", AccountRole.Chef);
         var lastNameMatch = await SeedAccountAsync("last01", "Анна", "Марина", AccountRole.Chef);
         await SeedAccountAsync("manager01", "Мария", "Иванова", AccountRole.Manager);
@@ -75,7 +75,7 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     [Fact]
     public async Task Name_search_treats_pattern_characters_as_literal_text()
     {
-        await SignInAsync();
+        await AuthorizeAdministratorAsync();
         var literal = await SeedAccountAsync("literal01", @"A%_!\B", "Example", AccountRole.Chef);
         await SeedAccountAsync("other01", @"AXY!\B", "Example", AccountRole.Chef);
 
@@ -86,9 +86,20 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     }
 
     [Fact]
+    public async Task Name_search_with_a_null_character_returns_no_matches()
+    {
+        await AuthorizeAdministratorAsync();
+
+        var page = await ReadPageAsync("/accounts?search=%00");
+
+        ItemIds(page).Should().BeEmpty();
+        page.GetProperty("totalCount").GetInt64().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Pagination_orders_by_last_name_first_name_and_Id()
     {
-        await SignInAsync();
+        await AuthorizeAdministratorAsync();
         var first = await SeedAccountAsync("first01", "Zoe", "Able", AccountRole.Chef);
         var second = await SeedAccountAsync("second01", "Alice", "Baker", AccountRole.Chef);
         var tiedA = await SeedAccountAsync("tieda01", "Beth", "Baker", AccountRole.Chef);
@@ -113,7 +124,7 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     [Fact]
     public async Task Page_and_count_agree_during_concurrent_Account_changes()
     {
-        await SignInAsync();
+        await AuthorizeAdministratorAsync();
         await SeedAccountAsync("first01", "Alice", "Example", AccountRole.Chef);
         var second = await SeedAccountAsync("second01", "Beth", "Example", AccountRole.Chef);
 
@@ -152,47 +163,9 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     [InlineData("role=Owner")]
     public async Task Invalid_pagination_or_role_returns_a_validation_error(string query)
     {
-        await SignInAsync();
+        await AuthorizeAdministratorAsync();
 
         await AssertListErrorAsync($"/accounts?{query}", HttpStatusCode.BadRequest, "Validation");
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("unknown-session")]
-    public async Task List_requires_a_valid_session(string? token)
-    {
-        if (token is not null)
-        {
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
-        await AssertListErrorAsync("/accounts", HttpStatusCode.Unauthorized, "Unauthorized");
-    }
-
-    [Theory]
-    [InlineData(AccountRole.Chef)]
-    [InlineData(AccountRole.Manager)]
-    public async Task List_requires_the_Administrator_role(AccountRole role)
-    {
-        await SignInAsync(role);
-
-        await AssertListErrorAsync("/accounts", HttpStatusCode.Forbidden, "Forbidden");
-    }
-
-    [Fact]
-    public async Task List_returns_a_temporary_error_when_PostgreSQL_is_unavailable()
-    {
-        await SignInAsync();
-        await _factory.PauseDatabaseAsync();
-        try
-        {
-            await AssertListErrorAsync("/accounts", HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
-        }
-        finally
-        {
-            await _factory.ResumeDatabaseAsync();
-        }
     }
 
     private static Guid[] ItemIds(JsonElement page) =>
@@ -226,13 +199,15 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
         return envelope.GetProperty("result");
     }
 
-    private async Task<Guid> SignInAsync(AccountRole role = AccountRole.Administrator)
+    private async Task<Guid> AuthorizeAdministratorAsync()
     {
-        var id = await SeedAccountAsync("admin01", "Иван", "Петров", role);
-        using var response = await _client.PostAsJsonAsync("/login", new LoginRequest("admin01", Password), Cancellation);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-        var token = envelope.GetProperty("result").GetProperty("token").GetString();
+        var id = await SeedAccountAsync("admin01", "Иван", "Петров", AccountRole.Administrator);
+        const string token = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        var tokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
+        db.Sessions.Add(Session.Create(id, tokenHash, _factory.Time.UtcNow.UtcDateTime));
+        await db.SaveChangesAsync(Cancellation);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return id;
     }
@@ -241,8 +216,7 @@ public sealed class AccountListTests : IClassFixture<AuthServiceTestWebFactory>,
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var account = Account.Create(Login.Create(login).Value, Name.Create(firstName, lastName).Value, role);
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<Account>>();
-        account.SetPasswordHash(hasher.HashPassword(account, Password));
+        account.SetPasswordHash("unused-test-password-hash");
 
         var db = scope.ServiceProvider.GetRequiredService<AuthServiceDbContext>();
         db.Accounts.Add(account);

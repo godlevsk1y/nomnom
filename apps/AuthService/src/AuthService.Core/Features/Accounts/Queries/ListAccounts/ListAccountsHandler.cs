@@ -27,6 +27,12 @@ public sealed partial class ListAccountsHandler(
         }
 
         var search = query.Search?.Trim();
+        // PostgreSQL text cannot contain a null character.
+        if (search?.Contains('\0') is true)
+        {
+            return new AccountPageDto([], query.Page, query.PageSize, 0);
+        }
+
         var parameters = new
         {
             Pattern = string.IsNullOrEmpty(search) ? null : $"%{search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_")}%",
