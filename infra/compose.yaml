@@ -224,4 +224,4 @@ volumes:
 
 secrets:
   github_nuget_credentials:
-    environment: NuGetPackageSourceCredentials_github
+    environment: GITHUB_PACKAGES_TOKEN
