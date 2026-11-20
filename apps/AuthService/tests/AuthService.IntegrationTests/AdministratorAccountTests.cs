@@ -178,6 +178,10 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
     {
         var administrator = await SignInAsAdministratorAsync();
         var target = await SeedAccountAsync("viewed01", AccountRole.Chef);
+        using var owner = _factory.CreateRegistrationClient();
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync("viewed01"));
+        using var sessionBefore = await owner.GetAsync("/session", Cancellation);
+        sessionBefore.StatusCode.Should().Be(HttpStatusCode.OK);
         using var before = await _client.GetAsync($"/accounts/{target}", Cancellation);
         before.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -187,6 +191,12 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
             .ExecuteUpdateAsync(updates => updates.SetProperty(account => account.Role, currentRole), Cancellation);
 
         await AssertAccessDeniedAsync(target, HttpStatusCode.Forbidden, "Forbidden", "session.forbidden");
+
+        using var sessionAfter = await owner.GetAsync("/session", Cancellation);
+        sessionAfter.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonElement.DeepEquals(await ReadResultAsync(sessionBefore), await ReadResultAsync(sessionAfter)).Should().BeTrue();
+        using var signIn = await owner.PostAsJsonAsync("/login", new LoginRequest("viewed01", Password), Cancellation);
+        signIn.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -287,11 +297,13 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
                 _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation),
                 _client.GetAsync($"/accounts/{administrator}", Cancellation),
                 _client.GetAsync("/accounts", Cancellation),
-                _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdateRequest(), Cancellation));
+                _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdateRequest(), Cancellation),
+                _client.PutAsJsonAsync($"/accounts/{administrator}/password", ValidPasswordRequest(), Cancellation));
             using var creation = responses[0];
             using var detail = responses[1];
             using var list = responses[2];
             using var update = responses[3];
+            using var password = responses[4];
             foreach (var response in responses)
             {
                 var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
@@ -330,7 +342,8 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
         using var list = await _client.GetAsync("/accounts", Cancellation);
         using var update = await _client.PutAsJsonAsync($"/accounts/{target}", ValidUpdateRequest(), Cancellation);
-        foreach (var response in new[] { creation, detail, list, update })
+        using var password = await _client.PutAsJsonAsync($"/accounts/{target}/password", ValidPasswordRequest(), Cancellation);
+        foreach (var response in new[] { creation, detail, list, update, password })
         {
             var messages = await AssertErrorAsync(response, status, errorType);
             messages[0].GetProperty("code").GetString().Should().Be(code);
@@ -368,6 +381,9 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
             output.Contains(Convert.ToHexString(tokenHash), StringComparison.OrdinalIgnoreCase))
             .Should().BeFalse("application logs must not contain credential material");
     }
+
+    private static ReplaceAccountPasswordRequest ValidPasswordRequest() =>
+        new("Changed2@", "Changed2@");
 
     private static UpdateAccountRequest ValidUpdateRequest() =>
         new("Анна", "Иванова", "renamed01", "Chef");

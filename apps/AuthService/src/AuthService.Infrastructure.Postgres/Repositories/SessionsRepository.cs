@@ -11,4 +11,7 @@ public class SessionsRepository(AuthServiceDbContext context) : ISessionsReposit
 
     public async Task DeleteByTokenHashAsync(byte[] tokenHash, CancellationToken cancellationToken) =>
         await context.Sessions.Where(session => session.TokenHash == tokenHash).ExecuteDeleteAsync(cancellationToken);
+
+    public async Task DeleteByAccountIdAsync(Guid accountId, CancellationToken cancellationToken) =>
+        await context.Sessions.Where(session => session.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
 }
