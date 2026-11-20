@@ -17,8 +17,8 @@ public sealed class SessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IQueryHandler<GetCurrentSessionQuery, Result<SessionResponse, Error>> handler)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    IQueryHandler<GetCurrentSessionQuery, Result<SessionResponse, Error>> handler
+) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "Session";
     private Error? _error;
@@ -51,6 +51,7 @@ public sealed class SessionAuthenticationHandler(
             new Claim(ClaimTypes.Role, session.Role),
             new Claim("session_id", session.SessionId.ToString()),
         ], SchemeName);
+
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 

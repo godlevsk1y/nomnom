@@ -30,9 +30,11 @@ public static class DependencyInjectionExtensions
             options.SerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
         });
         services.AddOpenApi();
+
         services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(
                 SessionAuthenticationHandler.SchemeName, _ => { });
+
         services.AddAuthorization();
         services.AddRegistrationRateLimit(configuration);
         services.AddLoginRateLimit(configuration);

@@ -10,8 +10,10 @@ using Microsoft.Extensions.Logging;
 namespace AuthService.Core.Features.Sessions.Queries.GetCurrentSession;
 
 public partial class GetCurrentSessionHandler(
-    IDbConnectionFactory connectionFactory, TimeProvider timeProvider, ILogger<GetCurrentSessionHandler> logger)
-    : IQueryHandler<GetCurrentSessionQuery, Result<SessionResponse, Error>>
+    IDbConnectionFactory connectionFactory,
+    TimeProvider timeProvider,
+    ILogger<GetCurrentSessionHandler> logger
+) : IQueryHandler<GetCurrentSessionQuery, Result<SessionResponse, Error>>
 {
     public async Task<Result<SessionResponse, Error>> Handle(
         GetCurrentSessionQuery query, CancellationToken cancellationToken)
@@ -27,13 +29,17 @@ public partial class GetCurrentSessionHandler(
         try
         {
             using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken);
-            var session = await connection.QuerySingleOrDefaultAsync<SessionResponse>(new CommandDefinition(
-                sql, new { query.TokenHash, Now = timeProvider.GetUtcNow().UtcDateTime },
+            var session = await connection.QuerySingleOrDefaultAsync<SessionResponse>(
+                new CommandDefinition(
+                    sql,
+                    new { query.TokenHash, Now = timeProvider.GetUtcNow().UtcDateTime },
                 cancellationToken: cancellationToken));
+
             return session is not null ? session : SessionErrors.Invalid();
         }
-        catch (Exception exception) when (exception is DbException or TimeoutException ||
-                                          exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is DbException or TimeoutException
+                  || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             LogSessionLookupFailed(exception);
             return SessionErrors.Unavailable();
