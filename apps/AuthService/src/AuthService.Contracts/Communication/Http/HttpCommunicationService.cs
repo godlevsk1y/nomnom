@@ -135,7 +135,7 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
     {
         try
         {
-            using var request = new HttpRequestMessage(method, "auth/session");
+            using var request = new HttpRequestMessage(method, "session");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await _httpClient.SendAsync(request, cancellationToken);
             var envelope = await response.Content.ReadFromJsonAsync<Envelope<TResponse>>(cancellationToken);

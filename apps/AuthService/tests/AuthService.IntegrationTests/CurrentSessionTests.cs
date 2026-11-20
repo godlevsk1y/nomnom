@@ -63,7 +63,7 @@ public sealed class CurrentSessionTests : IClassFixture<AuthServiceTestWebFactor
     [InlineData("Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa+")]
     public async Task Missing_malformed_and_unknown_tokens_return_an_authentication_error(string? authorization)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/auth/session");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/session");
         if (authorization is not null) request.Headers.TryAddWithoutValidation("Authorization", authorization);
 
         using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -214,7 +214,7 @@ public sealed class CurrentSessionTests : IClassFixture<AuthServiceTestWebFactor
 
     private static HttpRequestMessage SessionRequest(HttpMethod method, string token)
     {
-        var request = new HttpRequestMessage(method, "/auth/session");
+        var request = new HttpRequestMessage(method, "/session");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
