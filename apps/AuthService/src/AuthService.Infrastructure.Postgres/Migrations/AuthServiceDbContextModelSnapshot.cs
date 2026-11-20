@@ -70,6 +70,27 @@ namespace AuthService.Infrastructure.Postgres.Migrations
                                 .HasColumnName("last_name");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Profile", "AuthService.Domain.Models.Account.Profile#ProfileDetails", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Address")
+                                .HasColumnType("text")
+                                .HasColumnName("address");
+
+                            b1.Property<DateOnly?>("BirthDate")
+                                .HasColumnType("date")
+                                .HasColumnName("birth_date");
+
+                            b1.Property<string>("Patronymic")
+                                .HasColumnType("text")
+                                .HasColumnName("patronymic");
+
+                            b1.Property<string>("PhoneNumber")
+                                .HasColumnType("text")
+                                .HasColumnName("phone_number");
+                        });
+
                     b.HasKey("Id");
 
                     b.ToTable("accounts", null, t =>
