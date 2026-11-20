@@ -22,5 +22,18 @@ public class Account
         State = AccountState.Active,
     };
 
+    public bool TryReplaceDetails(Login login, Name name, AccountRole role, bool hasOtherActiveAdministrator)
+    {
+        if (Role == AccountRole.Administrator && role != AccountRole.Administrator && !hasOtherActiveAdministrator)
+        {
+            return false;
+        }
+
+        Login = login;
+        Name = name;
+        Role = role;
+        return true;
+    }
+
     public void SetPasswordHash(string passwordHash) => PasswordHash = passwordHash;
 }

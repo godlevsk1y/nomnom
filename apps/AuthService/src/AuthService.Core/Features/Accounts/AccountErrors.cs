@@ -14,6 +14,9 @@ public static class AccountErrors
     public static Error PersistenceUnavailable() => Error.ServiceUnavailable(
         new ErrorMessage("account.persistence.unavailable", "Сервис Accounts временно недоступен. Повторите запрос позже."));
 
+    public static Error LastActiveAdministrator() => Error.Conflict(
+        new ErrorMessage("account.administrator.last_active", "Нельзя изменить роль последнего активного администратора."));
+
     public static Error LoginUnavailable() => Error.Conflict(
         new ErrorMessage("account.login.unavailable", "Этот логин уже занят.", nameof(Account.Login)));
 }
