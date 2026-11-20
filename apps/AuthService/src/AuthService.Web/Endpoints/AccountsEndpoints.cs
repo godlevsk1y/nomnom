@@ -14,8 +14,10 @@ public static class AccountsEndpoints
     public static WebApplication MapAccountsEndpoints(this WebApplication app)
     {
         app.MapPost("register", RegisterAccountAsync)
+            .AllowAnonymous()
             .RequireRateLimiting(RegistrationRateLimitOptions.PolicyName);
         app.MapPost("login", LoginAsync)
+            .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimitOptions.PolicyName);
         return app;
     }

@@ -2,8 +2,8 @@
 
 AuthService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
 AuthService owns Accounts, Profiles, credentials, roles, and sessions.
-Registration and sign-in are implemented.
-Session validation, sign-out, and Administrator provisioning remain separate work.
+Registration, sign-in, current-session validation, and sign-out are implemented.
+Administrator provisioning remains separate work.
 
 `Core/Features/Accounts/Commands/RegisterAccount` follows the owner's [DirectoryService feature style](https://github.com/godlevsk1y/not-crm/tree/main/backend/DirectoryService).
 Domain owns login, name, and password rules.
@@ -104,8 +104,33 @@ The per-IP fixed-window policy has no queue and runs before password verificatio
 Its counters are independent of registration; HTTP 429 includes an error Envelope and `Retry-After` in seconds.
 Counters reside in one process, reset after restart, and share the existing trusted-IP rules described above.
 
-This slice exposes no session-validation or sign-out routes and changes no Desktop files.
 Production deployments must protect credentials and token-bearing responses with TLS.
+
+## Current session and sign-out
+
+`GET /auth/session` accepts the opaque token through `Authorization: Bearer <token>`.
+Successful validation returns HTTP 200 with `Envelope<SessionResponse>`.
+The response contains `sessionId`, `expiresAt`, `accountId`, `login`, `firstName`, `lastName`, and the current `role`.
+It contains neither the token nor its hash; the name fields form the displayed name.
+The response uses `Cache-Control: no-store`.
+
+The Shared query handler uses Dapper and parameterized SQL through `IDbConnectionFactory`.
+One query checks the session, active Account, current role, and expiration against server UTC time.
+Expiration must be strictly later than the current time; reads never extend the deadline.
+Missing, malformed, unknown, expired, and deleted-Account tokens return HTTP 401 with `session.invalid` and `WWW-Authenticate: Bearer`.
+Database failures and timeouts return HTTP 503 with `session.unavailable`, preserving the session.
+Validation does not use the registration or sign-in rate-limit policies.
+
+AuthService's session authentication scheme protects `GET /auth/session` and supplies current Account and role claims for protected operations.
+It reads access state for each request without caching across requests.
+The endpoint returns the response already checked during authentication.
+
+`DELETE /auth/session` accepts the same Bearer header and returns HTTP 200 with `Envelope<LogoutResponse>` containing `signedOut: true`.
+The Shared command handler deletes only the matching token hash through EF Core inside a transaction.
+Repeated sign-out and unknown or expired well-formed tokens return the same acknowledgement.
+Missing or malformed Bearer headers return HTTP 401; temporary persistence failures return HTTP 503 without confirming sign-out.
+Sign-out deliberately accepts an ended session so callers can repeat it safely.
+Desktop remains unchanged.
 
 ## Typed communication
 
@@ -124,6 +149,9 @@ Configure both settings:
 Startup rejects missing settings, non-HTTP(S) absolute addresses, and timeouts outside `(0, 2147483647 ms]`.
 `IAuthServiceCommunication.RegisterAccountAsync` returns `Result<AccountDto, Error>` and accepts caller cancellation.
 `IAuthServiceCommunication.LoginAccountAsync` returns `Result<LoginResponse, Error>` with the same cancellation and transport behavior.
+`GetCurrentSessionAsync(token, cancellationToken)` returns `Result<SessionResponse, Error>`.
+`LogoutSessionAsync(token, cancellationToken)` returns `Result<LogoutResponse, Error>`.
+Both operations set the Bearer header on each request without storing it in shared client headers.
 Sign-in accepts Administrator responses; registration still accepts only Chef or Manager responses.
 The adapter preserves remote business errors and distinguishes `auth.invalid_response`, `auth.timeout`, and `auth.unavailable`.
 It passes caller cancellation through and never retries writes automatically.
@@ -148,9 +176,11 @@ dotnet test apps/AuthService/AuthService.slnx --configuration Release
 Tests cover registration validation, public roles, reserved and concurrent logins, malformed JSON, Envelope responses, and the sixth-request limit.
 Sign-in tests cover normalization, mandatory input, credential errors, deleted Accounts, fixed expiration, independent tokens, current roles, and older password hashes.
 They also cover failed session persistence, the eleventh-request limit, independent rate-limit policies, and the typed sign-in operation.
-These tests do not verify session use, expiration enforcement, or revocation; those operations are outside this slice.
+Session tests cover strict expiration, unchanged deadlines, current Account data, invalid tokens, sign-out isolation, repeated sign-out, database outages, and failed deletion commits.
+The controlled server clock resets before each test.
 They exercise the production typed adapter against AuthService for successful responses and remote conflicts.
-They do not verify Desktop, deployment orchestration, or the adapter's transport-failure branches.
+Typed session tests also check timeout classification, caller cancellation, malformed responses, and simulated transport failures.
+They do not verify Desktop, deployment orchestration, or real network failures in the typed adapter.
 
 ## Build
 

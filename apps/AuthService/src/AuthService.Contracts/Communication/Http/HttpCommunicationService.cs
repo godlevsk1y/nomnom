@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using AuthService.Contracts.Accounts;
+using AuthService.Contracts.Sessions;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Framework.Results;
 using Godleback.Shared.Kernel.Errors;
@@ -116,6 +118,66 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
         }
     }
 
+    public Task<Result<SessionResponse, Error>> GetCurrentSessionAsync(
+        string token, CancellationToken cancellationToken) =>
+        SendSessionRequestAsync<SessionResponse>(HttpMethod.Get, token,
+            session => session.SessionId != Guid.Empty && session.AccountId != Guid.Empty &&
+                       session.ExpiresAt != default && !string.IsNullOrWhiteSpace(session.Login) &&
+                       !string.IsNullOrWhiteSpace(session.FirstName) && !string.IsNullOrWhiteSpace(session.LastName) &&
+                       session.Role is "Chef" or "Manager" or "Administrator", cancellationToken);
+
+    public Task<Result<LogoutResponse, Error>> LogoutSessionAsync(
+        string token, CancellationToken cancellationToken) =>
+        SendSessionRequestAsync<LogoutResponse>(HttpMethod.Delete, token, response => response.SignedOut, cancellationToken);
+
+    private async Task<Result<TResponse, Error>> SendSessionRequestAsync<TResponse>(
+        HttpMethod method, string token, Func<TResponse, bool> isValid, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, "auth/session");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            var envelope = await response.Content.ReadFromJsonAsync<Envelope<TResponse>>(cancellationToken);
+            if (envelope is null)
+            {
+                return CommunicationErrors.InvalidResponse();
+            }
+
+            if (envelope.Error is { } error)
+            {
+                return !response.IsSuccessStatusCode && IsValidError(error, response.StatusCode)
+                    ? error : CommunicationErrors.InvalidResponse();
+            }
+
+            return response.StatusCode == HttpStatusCode.OK && envelope.Result is { } result && isValid(result)
+                ? result : CommunicationErrors.InvalidResponse();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogSessionTimeout();
+            return CommunicationErrors.Timeout();
+        }
+        catch (HttpRequestException)
+        {
+            LogSessionUnavailable();
+            return CommunicationErrors.ServiceUnavailable();
+        }
+        catch (IOException)
+        {
+            LogSessionUnavailable();
+            return CommunicationErrors.ServiceUnavailable();
+        }
+        catch (JsonException)
+        {
+            return CommunicationErrors.InvalidResponse();
+        }
+        catch (NotSupportedException)
+        {
+            return CommunicationErrors.InvalidResponse();
+        }
+    }
+
     private static bool IsValidSignedInAccount(AccountDto account) =>
         account.Id != Guid.Empty && !string.IsNullOrWhiteSpace(account.Login) &&
         !string.IsNullOrWhiteSpace(account.FirstName) && !string.IsNullOrWhiteSpace(account.LastName) &&
@@ -160,4 +222,10 @@ internal sealed partial class HttpCommunicationService : IAuthServiceCommunicati
 
     [LoggerMessage(LogLevel.Warning, "Accounts is unavailable; session creation was not confirmed")]
     private partial void LogLoginUnavailable();
+
+    [LoggerMessage(LogLevel.Warning, "Accounts session request timed out; its outcome was not confirmed")]
+    private partial void LogSessionTimeout();
+
+    [LoggerMessage(LogLevel.Warning, "Accounts is unavailable; the session request outcome was not confirmed")]
+    private partial void LogSessionUnavailable();
 }
