@@ -73,12 +73,31 @@ public sealed partial class ListAccountsHandler(
         {
             using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken);
             var command = new CommandDefinition(sql, parameters, cancellationToken: cancellationToken);
-            var rows = (await connection.QueryAsync<long, AccountDto?, (long TotalCount, AccountDto? Account)>(
-                command, (count, account) => (count, account), splitOn: "Id")).AsList();
+            long? totalCount = null;
+            var accounts = await connection.QueryAsync<long, Guid?, string, string, string, string, string, AccountDto?>(
+                command,
+                map: (count, id, login, firstName, lastName, role, state) =>
+                {
+                    totalCount ??= count;
+
+                    if (id is null)
+                    {
+                        return null;
+                    }
+
+                    return new AccountDto(
+                        Id: id.Value,
+                        Login: login,
+                        FirstName: firstName,
+                        LastName: lastName,
+                        Role: role,
+                        State: state);
+                },
+                splitOn: "Id, Login, FirstName, LastName, Role, State");
 
             return new AccountPageDto(
-                rows.Select(row => row.Account).OfType<AccountDto>().ToArray(),
-                query.Page, query.PageSize, rows[0].TotalCount);
+                accounts.OfType<AccountDto>().ToArray(),
+                query.Page, query.PageSize, totalCount ?? 0);
         }
         catch (Exception exception)
             when (exception is DbException { IsTransient: true } or TimeoutException
