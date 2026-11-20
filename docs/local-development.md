@@ -3,7 +3,7 @@
 The local environment provides shared .NET settings, PostgreSQL initialization, and a shared Seq service.
 Infrastructure scripts prepare databases and roles; EF Core migrations manage application schemas.
 The [AuthService instructions](../apps/AuthService/README.md) and [CatalogService instructions](../apps/CatalogService/README.md) cover startup, logging, and health checks.
-The [FileService instructions](../apps/FileService/README.md) cover equivalent startup for Photos through the `file` profile.
+The [FileService instructions](../apps/FileService/README.md) cover equivalent startup for Photos.
 All three services currently have empty DbContexts without migration classes, as requested by the owner.
 
 ## Prerequisites
@@ -196,15 +196,15 @@ No complete connection string or local Compose override is required.
 
 | Service | Settings in `.env` | Generated runtime variable | Compose containers |
 | --- | --- | --- | --- |
-| AuthService | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | `ConnectionStrings__AuthServiceDbContext` | `auth`, `auth-migrations` |
-| CatalogService | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | `ConnectionStrings__CatalogServiceDbContext` | `catalog`, `catalog-migrations` |
-| FileService | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | `ConnectionStrings__FileServiceDbContext` | `file`, `file-migrations` |
+| AuthService | `AUTH_DB_NAME`, `AUTH_DB_USER`, `AUTH_DB_PASSWORD` | `ConnectionStrings__AuthServiceDbContext` | `auth-service`, `auth-migrations` |
+| CatalogService | `CATALOG_DB_NAME`, `CATALOG_DB_USER`, `CATALOG_DB_PASSWORD` | `ConnectionStrings__CatalogServiceDbContext` | `catalog-service`, `catalog-migrations` |
+| FileService | `FILE_DB_NAME`, `FILE_DB_USER`, `FILE_DB_PASSWORD` | `ConnectionStrings__FileServiceDbContext` | `file-service`, `file-migrations` |
 
 Both Compose files interpolate each connection string directly in the service environment.
 The password is enclosed in double quotes for Npgsql.
 This preserves semicolons, dollar signs, backslashes, whitespace, and newlines; service passwords must not contain double quotes.
 The application and migration containers use their Dockerfile entrypoints without a shell wrapper.
-Compose validates all required settings even when their backend profiles are disabled.
+Compose validates all required settings, even when you select one service.
 
 All three PostgreSQL registrations read the generated named connection strings through `NpgsqlDataSourceBuilder`.
 The application code reads the complete connection string; Compose supplies it directly.
@@ -220,22 +220,27 @@ The development configuration publishes PostgreSQL at `127.0.0.1:5432` by defaul
 ## Start and inspect
 
 `infra/compose-dev.yaml` runs ASP.NET Core services with both `ASPNETCORE_ENVIRONMENT` and `DOTNET_ENVIRONMENT` set to `Development`.
-It publishes PostgreSQL, the selected APIs, and Seq to the host.
+It publishes PostgreSQL, the APIs, and Seq to the host.
 Default host endpoints are `127.0.0.1:5432` for PostgreSQL, ports `5101`–`5103` for APIs, and port `5341` for Seq.
 
-Start all three services and their dependencies for development:
+Complete the [NuGet credentials setup](#nuget-packages) before building service images.
+Start the full development stack.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml --profile auth --profile catalog --profile file up -d --build --wait --wait-timeout 180
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180
 ```
 
-Complete the [NuGet credentials setup](#nuget-packages) before building service images.
-Select one profile to start only that service and its dependencies.
-Without a profile or explicit service selection, either configuration starts PostgreSQL only.
+Both files start all services by default and publish nginx on port 80.
+Add a service name after `up` to start only that service and its dependencies.
 
-`infra/compose.yaml` runs ASP.NET Core services in `Production` and publishes only Seq.
-APIs and PostgreSQL remain reachable inside the Compose network; a reverse proxy is not configured yet.
-Both files are standalone configurations; select one with `-f`.
+`infra/compose.yaml` runs ASP.NET Core services in `Production`.
+The API and PostgreSQL ports stay inside the Compose network.
+Start the full production stack.
+
+```sh
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --build --wait --wait-timeout 180
+```
+
 The commands below use `infra/compose.yaml` for the private PostgreSQL workflow.
 
 Validate configuration without printing resolved secrets.
@@ -247,7 +252,7 @@ docker compose -p nomnom --env-file .env -f infra/compose.yaml config --quiet
 Start PostgreSQL and wait for its health check.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --wait --wait-timeout 120
+docker compose -p nomnom --env-file .env -f infra/compose.yaml up -d --wait --wait-timeout 120 postgres
 ```
 
 Inspect status and initialization logs.
@@ -289,8 +294,6 @@ curl --fail http://127.0.0.1:5341/health
 
 Open `http://127.0.0.1:5341` to view logs.
 When using a custom `SEQ_PORT`, substitute that port in host URLs.
-The `auth`, `catalog`, and `file` profiles share this Seq instance.
-Without a backend profile or explicit service selection, Compose starts PostgreSQL only.
 
 ## Stop and preserve data
 
