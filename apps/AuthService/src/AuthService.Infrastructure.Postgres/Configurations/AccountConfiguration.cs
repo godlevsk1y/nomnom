@@ -53,6 +53,9 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
             .HasConversion<string>()
             .IsRequired();
 
+        builder.Property(account => account.DeletedAt)
+            .HasColumnName("deleted_at");
+
         builder.Property(account => account.State)
             .HasColumnName("state")
             .HasConversion<string>()
