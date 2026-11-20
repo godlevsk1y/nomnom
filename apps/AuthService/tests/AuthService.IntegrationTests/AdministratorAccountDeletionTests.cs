@@ -52,8 +52,8 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
 
         using var response = await actor.DeleteAsync($"/accounts/{target}", Cancellation);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadResultAsync(response)).GetProperty("accountDeleted").GetBoolean().Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsByteArrayAsync(Cancellation)).Should().BeEmpty();
         await AssertSessionStatusAsync(owner, HttpStatusCode.Unauthorized);
         await AssertSessionStatusAsync(ownerSecond, HttpStatusCode.Unauthorized);
         await AssertSessionStatusAsync(actor, HttpStatusCode.OK);
@@ -87,7 +87,7 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
         _factory.Time.UtcNow = new DateTimeOffset(2026, 11, 20, 16, 30, 0, TimeSpan.FromHours(3));
 
         using var deleted = await actor.DeleteAsync($"/accounts/{target}", Cancellation);
-        deleted.StatusCode.Should().Be(HttpStatusCode.OK);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         _factory.Time.UtcNow = _factory.Time.UtcNow.AddHours(335);
 
         using var repeat = await actor.DeleteAsync($"/accounts/{target}", Cancellation);
@@ -158,7 +158,7 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
 
         await SeedAccountAsync("admin02", AccountRole.Administrator);
         using var deleted = await actor.DeleteAsync($"/accounts/{administrator}", Cancellation);
-        deleted.StatusCode.Should().Be(HttpStatusCode.OK);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await AssertSessionStatusAsync(actor, HttpStatusCode.Unauthorized);
         await AssertSessionStatusAsync(second, HttpStatusCode.Unauthorized);
         using var subsequent = await actor.GetAsync("/accounts", Cancellation);
@@ -219,7 +219,7 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
         await AssertSessionStatusAsync(owner, HttpStatusCode.OK);
         await AssertSessionStatusAsync(ownerSecond, HttpStatusCode.OK);
         using var retry = await actor.DeleteAsync($"/accounts/{target}", Cancellation);
-        retry.StatusCode.Should().Be(HttpStatusCode.OK);
+        retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Theory]
@@ -239,7 +239,7 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
         using (first)
         using (second)
         {
-            first.StatusCode.Should().Be(HttpStatusCode.OK);
+            first.StatusCode.Should().Be(deleteFirst ? HttpStatusCode.NoContent : HttpStatusCode.OK);
             await AssertErrorAsync(second, HttpStatusCode.Conflict, "account.administrator.last_active");
         }
 
@@ -287,7 +287,7 @@ public sealed class AdministratorAccountDeletionTests : IClassFixture<AuthServic
             : await RaceOnAccountAsync(target, DeleteAsync, MutateAsync);
         using var deletion = mutationFirst ? second : first;
         using var mutation = mutationFirst ? first : second;
-        deletion.StatusCode.Should().Be(HttpStatusCode.OK);
+        deletion.StatusCode.Should().Be(HttpStatusCode.NoContent);
         if (mutationFirst)
         {
             mutation.StatusCode.Should().Be(HttpStatusCode.OK);

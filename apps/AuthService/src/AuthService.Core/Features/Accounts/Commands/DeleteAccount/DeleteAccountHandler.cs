@@ -1,4 +1,3 @@
-using AuthService.Contracts.Accounts;
 using AuthService.Core.Features.Sessions;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Core.Abstractions;
@@ -12,11 +11,12 @@ public sealed class DeleteAccountHandler(
     ISessionsRepository sessionsRepository,
     ITransactionManager transactionManager,
     TimeProvider timeProvider)
-    : ICommandHandler<DeleteAccountCommand, DeleteAccountResponse>
+    : ICommandHandler<DeleteAccountCommand>
 {
-    public Task<Result<DeleteAccountResponse, Error>> Handle(
-        DeleteAccountCommand command, CancellationToken cancellationToken) =>
-        transactionManager.ExecuteAsync<DeleteAccountResponse>(async token =>
+    public async Task<UnitResult<Error>> Handle(
+        DeleteAccountCommand command, CancellationToken cancellationToken)
+    {
+        var result = await transactionManager.ExecuteAsync<bool>(async token =>
         {
             await accountsRepository.LockActiveAdministratorChangesAsync(token);
             var account = await accountsRepository.FindActiveByIdForUpdateAsync(command.AccountId, token);
@@ -39,6 +39,9 @@ public sealed class DeleteAccountHandler(
                 return save.Error;
             }
 
-            return new DeleteAccountResponse(AccountDeleted: true);
+            return true;
         }, cancellationToken);
+
+        return result.IsFailure ? UnitResult.Failure(result.Error) : UnitResult.Success<Error>();
+    }
 }

@@ -70,11 +70,11 @@ public static class AdministratorAccountEndpoints
 
     private static async Task<IResult> DeleteAccountAsync(
         Guid accountId,
-        ICommandHandler<DeleteAccountCommand, DeleteAccountResponse> handler,
+        ICommandHandler<DeleteAccountCommand> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.Handle(new DeleteAccountCommand(accountId), cancellationToken);
-        return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
+        return result.IsFailure ? EndpointResults.Error(result.Error) : Results.NoContent();
     }
 
     private static async Task<IResult> ListAccountsAsync(
