@@ -6,19 +6,20 @@ namespace AuthService.Infrastructure.Postgres.Repositories;
 
 public class AccountsRepository(AuthServiceDbContext context) : IAccountsRepository
 {
+    // EF uses property paths as column aliases when it composes over a query with complex properties.
+    private const string AccountColumns = """
+        SELECT id, login AS "Login_Value", first_name AS "Name_FirstName", last_name AS "Name_LastName",
+               password_hash, role, state
+        FROM accounts
+        """;
+
     public async Task AddAsync(Account account, CancellationToken cancellationToken) =>
         await context.Accounts.AddAsync(account, cancellationToken);
 
-    public async Task<Account?> FindByLoginForUpdateAsync(string login, CancellationToken cancellationToken)
-    {
-        var accountId = await context.Database.SqlQuery<Guid>(
-                $"""SELECT id AS "Value" FROM accounts WHERE login = {login} FOR UPDATE""")
+    public Task<Account?> FindByLoginForUpdateAsync(string login, CancellationToken cancellationToken) =>
+        context.Accounts
+            .FromSqlRaw(AccountColumns + " WHERE login = {0} FOR UPDATE", login)
             .SingleOrDefaultAsync(cancellationToken);
-
-        return accountId == Guid.Empty
-            ? null
-            : await context.Accounts.SingleAsync(account => account.Id == accountId, cancellationToken);
-    }
 
     public async Task LockActiveAdministratorChangesAsync(CancellationToken cancellationToken)
     {
@@ -32,14 +33,8 @@ public class AccountsRepository(AuthServiceDbContext context) : IAccountsReposit
         context.Accounts.AnyAsync(account => account.Id != accountId
             && account.State == AccountState.Active && account.Role == AccountRole.Administrator, cancellationToken);
 
-    public async Task<Account?> FindActiveByIdForUpdateAsync(Guid accountId, CancellationToken cancellationToken)
-    {
-        var lockedAccountId = await context.Database.SqlQuery<Guid?>(
-                $"""SELECT id AS "Value" FROM accounts WHERE id = {accountId} AND state = 'Active' FOR UPDATE""")
+    public Task<Account?> FindActiveByIdForUpdateAsync(Guid accountId, CancellationToken cancellationToken) =>
+        context.Accounts
+            .FromSqlRaw(AccountColumns + " WHERE id = {0} AND state = 'Active' FOR UPDATE", accountId)
             .SingleOrDefaultAsync(cancellationToken);
-
-        return lockedAccountId is null
-            ? null
-            : await context.Accounts.SingleAsync(account => account.Id == accountId, cancellationToken);
-    }
 }
