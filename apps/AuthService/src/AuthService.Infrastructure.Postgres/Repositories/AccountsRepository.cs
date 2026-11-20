@@ -9,17 +9,13 @@ public class AccountsRepository(AuthServiceDbContext context) : IAccountsReposit
     public async Task AddAsync(Account account, CancellationToken cancellationToken) =>
         await context.Accounts.AddAsync(account, cancellationToken);
 
-    // The aliases match the property paths EF uses for complex properties.
     public Task<Account?> FindByLoginForUpdateAsync(string login, CancellationToken cancellationToken) =>
-        context.Accounts
-            .FromSql($"""
-                SELECT id, login AS "Login_Value", first_name AS "Name_FirstName", last_name AS "Name_LastName",
-                       password_hash, role, state
-                FROM accounts
-                WHERE login = {login}
-                FOR UPDATE
-                """)
-            .SingleOrDefaultAsync(cancellationToken);
+        FindLockedAccountAsync($"""
+            SELECT id
+            FROM accounts
+            WHERE login = {login}
+            FOR UPDATE
+            """, cancellationToken);
 
     public async Task LockActiveAdministratorChangesAsync(CancellationToken cancellationToken)
     {
@@ -34,13 +30,22 @@ public class AccountsRepository(AuthServiceDbContext context) : IAccountsReposit
             && account.State == AccountState.Active && account.Role == AccountRole.Administrator, cancellationToken);
 
     public Task<Account?> FindActiveByIdForUpdateAsync(Guid accountId, CancellationToken cancellationToken) =>
-        context.Accounts
-            .FromSql($"""
-                SELECT id, login AS "Login_Value", first_name AS "Name_FirstName", last_name AS "Name_LastName",
-                       password_hash, role, state
-                FROM accounts
-                WHERE id = {accountId} AND state = 'Active'
-                FOR UPDATE
-                """)
+        FindLockedAccountAsync($"""
+            SELECT id
+            FROM accounts
+            WHERE id = {accountId} AND state = 'Active'
+            FOR UPDATE
+            """, cancellationToken);
+
+    private async Task<Account?> FindLockedAccountAsync(FormattableString sql, CancellationToken cancellationToken)
+    {
+        // Read the locked Account through EF's table mappings in the same transaction.
+        var id = await context.Database.SqlQuery<Guid?>(sql)
+            .AsAsyncEnumerable()
             .SingleOrDefaultAsync(cancellationToken);
+
+        return id is { } accountId
+            ? await context.Accounts.FindAsync([accountId], cancellationToken)
+            : null;
+    }
 }

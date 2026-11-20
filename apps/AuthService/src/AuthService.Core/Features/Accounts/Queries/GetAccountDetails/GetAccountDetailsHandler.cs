@@ -18,12 +18,7 @@ public sealed partial class GetAccountDetailsHandler(
         GetAccountDetailsQuery query, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT id AS "Id",
-                   login AS "Login",
-                   first_name AS "FirstName",
-                   last_name AS "LastName",
-                   role AS "Role",
-                   state AS "State"
+            SELECT id, login, first_name, last_name, role, state
             FROM accounts
             WHERE id = @AccountId AND state = 'Active'
             """;
