@@ -1,5 +1,6 @@
 using AuthService.Contracts.Accounts;
 using AuthService.Core.Features.Accounts.Commands.CreateAccount;
+using AuthService.Core.Features.Accounts.Commands.UpdateAccount;
 using AuthService.Core.Features.Accounts.Queries.GetAccountDetails;
 using AuthService.Core.Features.Accounts.Queries.ListAccounts;
 using CSharpFunctionalExtensions;
@@ -20,6 +21,7 @@ public static class AdministratorAccountEndpoints
         accounts.MapPost("", CreateAccountAsync);
         accounts.MapGet("", ListAccountsAsync);
         accounts.MapGet("/{accountId:guid}", GetAccountDetailsAsync);
+        accounts.MapPut("/{accountId:guid}", UpdateAccountAsync);
         return app;
     }
 
@@ -38,6 +40,19 @@ public static class AdministratorAccountEndpoints
             : EndpointResults.Created($"/accounts/{result.Value.Id}", result.Value);
     }
 
+    private static async Task<IResult> UpdateAccountAsync(
+        Guid accountId,
+        UpdateAccountRequest request,
+        ICommandHandler<UpdateAccountCommand, AccountDetailsDto> handler,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateAccountCommand(accountId, request.FirstName, request.LastName, request.Login,
+            request.Role, request.Patronymic, request.BirthDate, request.PhoneNumber, request.Address);
+
+        var result = await handler.Handle(command, cancellationToken);
+        return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
+    }
+
     private static async Task<IResult> ListAccountsAsync(
         IQueryHandler<ListAccountsQuery, Result<AccountPageDto, Error>> handler,
         CancellationToken cancellationToken,
@@ -52,7 +67,7 @@ public static class AdministratorAccountEndpoints
 
     private static async Task<IResult> GetAccountDetailsAsync(
         Guid accountId,
-        IQueryHandler<GetAccountDetailsQuery, Result<AccountDto, Error>> handler,
+        IQueryHandler<GetAccountDetailsQuery, Result<AccountDetailsDto, Error>> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.Handle(new GetAccountDetailsQuery(accountId), cancellationToken);

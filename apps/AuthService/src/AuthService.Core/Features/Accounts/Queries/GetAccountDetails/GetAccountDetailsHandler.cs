@@ -12,9 +12,9 @@ namespace AuthService.Core.Features.Accounts.Queries.GetAccountDetails;
 public sealed partial class GetAccountDetailsHandler(
     IDbConnectionFactory connectionFactory,
     ILogger<GetAccountDetailsHandler> logger)
-    : IQueryHandler<GetAccountDetailsQuery, Result<AccountDto, Error>>
+    : IQueryHandler<GetAccountDetailsQuery, Result<AccountDetailsDto, Error>>
 {
-    public async Task<Result<AccountDto, Error>> Handle(
+    public async Task<Result<AccountDetailsDto, Error>> Handle(
         GetAccountDetailsQuery query, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -23,7 +23,11 @@ public sealed partial class GetAccountDetailsHandler(
                    first_name AS "FirstName",
                    last_name AS "LastName",
                    role AS "Role",
-                   state AS "State"
+                   state AS "State",
+                   patronymic AS "Patronymic",
+                   birth_date AS "BirthDate",
+                   phone_number AS "PhoneNumber",
+                   address AS "Address"
             FROM accounts
             WHERE id = @AccountId AND state = 'Active'
             """;
@@ -32,7 +36,7 @@ public sealed partial class GetAccountDetailsHandler(
         {
             using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken);
             var command = new CommandDefinition(sql, new { query.AccountId }, cancellationToken: cancellationToken);
-            var account = await connection.QuerySingleOrDefaultAsync<AccountDto>(command);
+            var account = await connection.QuerySingleOrDefaultAsync<AccountDetailsDto>(command);
             return account is null ? AccountErrors.NotFound() : account;
         }
         catch (Exception exception)

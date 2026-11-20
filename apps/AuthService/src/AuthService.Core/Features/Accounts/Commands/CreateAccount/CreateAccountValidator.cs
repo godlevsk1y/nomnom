@@ -1,6 +1,5 @@
 using System.Text.Json;
 using AuthService.Core.Validation;
-using AuthService.Domain.Models;
 using AuthService.Domain.Validation;
 using AuthService.Domain.ValueObjects;
 using FluentValidation;
@@ -23,25 +22,12 @@ public sealed class CreateAccountValidator : AbstractValidator<CreateAccountComm
                 context.AddFailure(JsonSerializer.Serialize(result.Error));
             }
         });
-        RuleFor(command => command.Role)
-            .Must(role => role is nameof(AccountRole.Chef) or nameof(AccountRole.Manager) or nameof(AccountRole.Administrator))
-            .WithError(Error.Validation(new ErrorMessage("account.role.invalid",
-                "Укажите роль Chef, Manager или Administrator.", nameof(CreateAccountCommand.Role))));
+        RuleFor(command => command.Role).MustBeAccountRole(nameof(CreateAccountCommand.Role));
         RuleFor(command => command.PasswordConfirmation)
             .Must((command, confirmation) => !string.IsNullOrEmpty(confirmation) && confirmation == command.Password)
             .WithError(Error.Validation(new ErrorMessage("account.password_confirmation.mismatch",
                 "Подтверждение пароля должно совпадать с паролем.", nameof(CreateAccountCommand.PasswordConfirmation))));
-        RuleFor(command => command.FirstName).Custom(RejectNullCharacter);
-        RuleFor(command => command.LastName).Custom(RejectNullCharacter);
-    }
-
-    private static void RejectNullCharacter(string? value, ValidationContext<CreateAccountCommand> context)
-    {
-        if (value?.Contains('\0') is true)
-        {
-            var error = Error.Validation(new ErrorMessage(
-                "account.name.invalid_text", "Удалите нулевой символ.", context.PropertyPath));
-            context.AddFailure(JsonSerializer.Serialize(error));
-        }
+        RuleFor(command => command.FirstName).RejectNullCharacter("account.name.invalid_text");
+        RuleFor(command => command.LastName).RejectNullCharacter("account.name.invalid_text");
     }
 }

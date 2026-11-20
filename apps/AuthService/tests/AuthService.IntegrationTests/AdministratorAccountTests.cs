@@ -16,7 +16,7 @@ using Xunit;
 
 namespace AuthService.IntegrationTests;
 
-public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
+public sealed partial class AdministratorAccountTests : IClassFixture<AuthServiceTestWebFactory>, IAsyncLifetime
 {
     private const string Password = "Secret1!";
     private readonly AuthServiceTestWebFactory _factory;
@@ -62,7 +62,16 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         response.Headers.Location.Should().Be(new Uri($"/accounts/{accountId}", UriKind.Relative));
         using var detail = await _client.GetAsync(response.Headers.Location, Cancellation);
         detail.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement.DeepEquals(await ReadAccountAsync(detail), created).Should().BeTrue();
+        var details = await ReadResultAsync(detail);
+        foreach (var property in created.EnumerateObject())
+        {
+            JsonElement.DeepEquals(details.GetProperty(property.Name), property.Value).Should().BeTrue();
+        }
+
+        foreach (var field in new[] { "patronymic", "birthDate", "phoneNumber", "address" })
+        {
+            details.GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
+        }
     }
 
     [Fact]
@@ -286,10 +295,12 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
             var responses = await Task.WhenAll(
                 _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation),
                 _client.GetAsync($"/accounts/{administrator}", Cancellation),
-                _client.GetAsync("/accounts", Cancellation));
+                _client.GetAsync("/accounts", Cancellation),
+                _client.PutAsJsonAsync($"/accounts/{administrator}", ValidUpdate(), Cancellation));
             using var creation = responses[0];
             using var detail = responses[1];
             using var list = responses[2];
+            using var update = responses[3];
             foreach (var response in responses)
             {
                 var messages = await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
@@ -327,7 +338,8 @@ public sealed class AdministratorAccountTests : IClassFixture<AuthServiceTestWeb
         using var creation = await _client.PostAsJsonAsync("/accounts", ValidRequest(), Cancellation);
         using var detail = await _client.GetAsync($"/accounts/{target}", Cancellation);
         using var list = await _client.GetAsync("/accounts", Cancellation);
-        foreach (var response in new[] { creation, detail, list })
+        using var update = await _client.PutAsJsonAsync($"/accounts/{target}", ValidUpdate(), Cancellation);
+        foreach (var response in new[] { creation, detail, list, update })
         {
             var messages = await AssertErrorAsync(response, status, errorType);
             messages[0].GetProperty("code").GetString().Should().Be(code);

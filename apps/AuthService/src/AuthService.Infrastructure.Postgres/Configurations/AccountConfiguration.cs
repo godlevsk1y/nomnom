@@ -1,7 +1,6 @@
 using AuthService.Domain.Models;
 using AuthService.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuthService.Infrastructure.Postgres.Configurations;
@@ -31,8 +30,7 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
             login.Property(value => value.Value)
                 .HasColumnName("login")
                 .HasMaxLength(Login.MaxLength)
-                .IsRequired()
-                .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
+                .IsRequired();
         });
 
         builder.ComplexProperty(account => account.Name, name =>
@@ -45,6 +43,11 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
                 .HasColumnName("last_name")
                 .IsRequired();
         });
+
+        builder.Property(account => account.Patronymic).HasColumnName("patronymic");
+        builder.Property(account => account.BirthDate).HasColumnName("birth_date");
+        builder.Property(account => account.PhoneNumber).HasColumnName("phone_number");
+        builder.Property(account => account.Address).HasColumnName("address");
 
         builder.Property(account => account.PasswordHash)
             .HasColumnName("password_hash")
