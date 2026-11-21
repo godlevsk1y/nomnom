@@ -1,4 +1,4 @@
-using AuthService.Contracts.Accounts;
+using Desktop.Contracts.Accounts;
 
 namespace Desktop.ViewModels;
 

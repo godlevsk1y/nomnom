@@ -34,7 +34,8 @@ dotnet restore apps/Desktop/Desktop.slnx
 dotnet build apps/Desktop/Desktop.slnx --no-restore
 ```
 
-Desktop compiles the AuthService request and response types from their Contracts sources.
+Desktop keeps local copies of the AuthService request and response types in `Contracts/`.
+Update these copies when the corresponding HTTP contract changes.
 It reads the HTTP Envelope through `System.Text.Json`.
 Desktop requires the .NET runtime and uses public NuGet packages.
 

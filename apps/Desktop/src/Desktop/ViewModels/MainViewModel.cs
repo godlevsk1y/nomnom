@@ -1,5 +1,5 @@
 using System.Net;
-using AuthService.Contracts.Accounts;
+using Desktop.Contracts.Accounts;
 using Desktop.Services;
 
 namespace Desktop.ViewModels;

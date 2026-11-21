@@ -4,8 +4,8 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using AuthService.Contracts.Accounts;
-using AuthService.Contracts.Sessions;
+using Desktop.Contracts.Accounts;
+using Desktop.Contracts.Sessions;
 
 namespace Desktop.Services;
 
