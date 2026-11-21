@@ -1,4 +1,3 @@
-using System.Net;
 using AuthService.Contracts.Accounts;
 using Desktop.Services;
 
@@ -192,7 +191,7 @@ internal sealed class AccountsViewModel : ViewModel
         return LoadListAsync(requestedPage);
     }
 
-    private async Task LoadListAsync(int requestedPage)
+    private async Task LoadListAsync(int requestedPage, bool preserveForm = false)
     {
         var request = ++listRequest;
         loadingList = true;
@@ -218,8 +217,14 @@ internal sealed class AccountsViewModel : ViewModel
             total = response.TotalCount;
             if (page > LastPage)
             {
-                await LoadListAsync(LastPage);
+                await LoadListAsync(LastPage, preserveForm);
                 return;
+            }
+
+            if (Selected is { } selection && !response.Items.Any(account => account.Id == selection.Id))
+            {
+                if (!preserveForm || Editor is null)
+                    CloseForm();
             }
 
             SetRows(response.Items.Select(account => new AccountRow(account)).ToArray());
@@ -253,7 +258,7 @@ internal sealed class AccountsViewModel : ViewModel
             Editor = new AccountEditor(account);
             FormMessage = "";
         }
-        else if (result.Failure is { Status: HttpStatusCode.NotFound } absent)
+        else if (result.Failure is { AccountMissing: true } absent)
         {
             await AccountMissingAsync(absent.Text);
         }
@@ -276,17 +281,12 @@ internal sealed class AccountsViewModel : ViewModel
                 main.UpdateIdentity(account);
             if (!main.CanManageAccounts)
                 return;
-            if (!MatchesFilter(account))
+            if (RoleFilter.Value is { } role && role != account.Role)
                 CloseForm();
             FormMessage = "Данные аккаунта сохранены.";
-            await LoadListAsync(page);
+            await LoadListAsync(page, preserveForm: true);
         });
     }
-
-    private bool MatchesFilter(AccountDto account) =>
-        (RoleFilter.Value is null || account.Role == RoleFilter.Value) &&
-        (account.FirstName.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase) ||
-         account.LastName.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase));
 
     private Task ReplacePasswordAsync(PasswordInput input)
     {
@@ -355,7 +355,7 @@ internal sealed class AccountsViewModel : ViewModel
                     FormMessage = failure.Text;
                 return;
             }
-            if (failure.Status == HttpStatusCode.NotFound)
+            if (failure.AccountMissing)
             {
                 await AccountMissingAsync(failure.Text);
                 return;
@@ -403,9 +403,9 @@ internal sealed class AccountsViewModel : ViewModel
                 if (id == main.AccountId)
                     main.UpdateIdentity(account);
                 if (main.CanManageAccounts)
-                    await LoadListAsync(page);
+                    await LoadListAsync(page, preserveForm: true);
             }
-            else if (result.Failure is { Status: HttpStatusCode.NotFound } absent)
+            else if (result.Failure is { AccountMissing: true } absent)
             {
                 await AccountMissingAsync(absent.Text);
             }

@@ -27,13 +27,16 @@ cc --version
 
 ## Build
 
-Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-packages) for the shared AuthService contracts.
 Run these commands from the repository root on either platform.
 
 ```sh
 dotnet restore apps/Desktop/Desktop.slnx
 dotnet build apps/Desktop/Desktop.slnx --no-restore
 ```
+
+Desktop compiles the AuthService request and response types from their Contracts sources.
+It reads the HTTP Envelope through `System.Text.Json`.
+Desktop requires the .NET runtime and uses public NuGet packages.
 
 The project inherits shared build settings from `Directory.Build.props` and central package management from `Directory.Packages.props`.
 `CentralPackageVersionOverrideEnabled` remains enabled so the pinned SDK can supply its dependency versions through `VersionOverride`.

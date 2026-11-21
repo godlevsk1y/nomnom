@@ -156,7 +156,7 @@ internal sealed class KeychainTokenStore(Uri server) : SessionTokenStore
     private static void Check(int status)
     {
         if (status != 0)
-            throw new IOException($"Keychain OSStatus {status}.");
+            throw new KeychainException(status);
     }
 
     [DllImport(Security)]
@@ -183,4 +183,10 @@ internal sealed class KeychainTokenStore(Uri server) : SessionTokenStore
 
     [DllImport(CoreFoundation)]
     private static extern void CFRelease(nint value);
+}
+
+
+internal sealed class KeychainException(int status) : IOException
+{
+    public int Status { get; } = status;
 }

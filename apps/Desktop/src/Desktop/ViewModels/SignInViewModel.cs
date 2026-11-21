@@ -13,6 +13,7 @@ internal sealed class SignInViewModel
     private bool busy;
     private bool checkRequired = true;
     private bool clearRequired;
+    private bool storageReadFailed;
     private string clearReason = "";
     private string message = "";
     private string login = "";
@@ -22,16 +23,19 @@ internal sealed class SignInViewModel
         this.api = api;
         this.store = store;
         SignInCommand = new(password => SignInAsync(password as string ?? ""), _ => CanSignIn);
-        RetryCommand = Command.CreateAsync(CheckSavedSessionAsync, () => !busy && (checkRequired || clearRequired));
+        RetryCommand = Command.CreateAsync(CheckSavedSessionAsync, () => !busy && ShowRetry);
+        DiscardCommand = Command.CreateAsync(DiscardUnreadableSessionAsync, () => !busy && ShowDiscard);
     }
 
     public event Action<MainViewModel?>? ScreenChanged;
     public MainViewModel? Main { get; private set; }
     public Command SignInCommand { get; }
     public Command RetryCommand { get; }
+    public Command DiscardCommand { get; }
     public string Login { get => login; set => Set(ref login, value); }
     public string Message { get => message; private set => Set(ref message, value); }
     public bool CanSignIn => !busy && !checkRequired && !clearRequired;
+    public bool ShowDiscard => storageReadFailed;
     public bool ShowRetry => checkRequired || clearRequired;
     public string RetryLabel => clearRequired ? "Повторить удаление сеанса" : "Повторить проверку сеанса";
 
@@ -46,6 +50,7 @@ internal sealed class SignInViewModel
                 return;
             }
 
+            storageReadFailed = false;
             Message = "Проверяем сохранённый сеанс…";
             string? token;
             try
@@ -54,7 +59,8 @@ internal sealed class SignInViewModel
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Message = "Не удалось прочитать сеанс из защищённого хранилища.";
+                storageReadFailed = true;
+                Message = $"Не удалось прочитать сохранённый сеанс. {StorageReason(exception)}";
                 return;
             }
 
@@ -113,7 +119,7 @@ internal sealed class SignInViewModel
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                warning = "Не удалось сохранить сеанс в защищённом хранилище. После перезапуска может потребоваться вход.";
+                warning = $"Не удалось сохранить сеанс. {StorageReason(exception)} После перезапуска потребуется вход.";
             }
 
             OpenMain(signedIn.Token, Identity.FromAccount(signedIn.Account), warning);
@@ -161,6 +167,21 @@ internal sealed class SignInViewModel
         }
     }
 
+    private async Task DiscardUnreadableSessionAsync()
+    {
+        SetBusy(true);
+        try
+        {
+            storageReadFailed = false;
+            checkRequired = false;
+            await ClearSavedSessionAsync("Войдите снова.");
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
     private async Task ClearSavedSessionAsync(string reason)
     {
         clearReason = reason;
@@ -173,7 +194,7 @@ internal sealed class SignInViewModel
         catch (Exception exception) when (StorageError(exception))
         {
             clearRequired = true;
-            Message = $"{reason}\nНе удалось удалить сеанс из защищённого хранилища.";
+            Message = $"{reason}\nНе удалось удалить сохранённый сеанс. {StorageReason(exception)}";
         }
     }
 
@@ -182,10 +203,22 @@ internal sealed class SignInViewModel
         busy = value;
         Notify(nameof(CanSignIn));
         Notify(nameof(ShowRetry));
+        Notify(nameof(ShowDiscard));
         Notify(nameof(RetryLabel));
         SignInCommand.Refresh();
         RetryCommand.Refresh();
+        DiscardCommand.Refresh();
     }
+
+    private static string StorageReason(Exception exception) => exception switch
+    {
+        KeychainException { Status: -25308 } => "Keychain заблокирован или требует подтверждения доступа.",
+        KeychainException { Status: -128 } => "Пользователь отменил доступ к Keychain.",
+        KeychainException keychain => $"Keychain вернул код {keychain.Status}.",
+        UnauthorizedAccessException => "Операционная система запретила доступ к хранилищу.",
+        CryptographicException => "DPAPI не смог обработать зашифрованные данные текущего пользователя.",
+        _ => "Хранилище сеансов недоступно.",
+    };
 
     private static bool StorageError(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or CryptographicException;

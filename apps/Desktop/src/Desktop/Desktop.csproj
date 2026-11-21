@@ -3,9 +3,17 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <AuthContractsPath>../../../AuthService/src/AuthService.Contracts</AuthContractsPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj" />
+    <Compile Include="$(AuthContractsPath)/Accounts/AccountDto.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/AccountPageDto.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/LoginRequest.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/LoginResponse.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/ReplaceAccountPasswordRequest.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/ReplaceAccountPasswordResponse.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Accounts/UpdateAccountRequest.cs" LinkBase="AuthContracts" />
+    <Compile Include="$(AuthContractsPath)/Sessions/*.cs" LinkBase="AuthContracts" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 </Project>

@@ -32,9 +32,10 @@ public partial class App : Application
         };
         var signIn = new SignInViewModel(new AccountsApi(http), SessionTokenStore.ForCurrentPlatform(server));
         signIn.ScreenChanged += main => ShowScreen(signIn, main);
-        ShutdownMode = ShutdownMode.OnMainWindowClose;
-        ShowScreen(signIn, null);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
         await signIn.CheckSavedSessionAsync();
+        if (MainWindow is null)
+            ShowScreen(signIn, null);
     }
 
     private void ShowScreen(SignInViewModel signIn, MainViewModel? main)
@@ -42,6 +43,7 @@ public partial class App : Application
         var previous = MainWindow;
         MainWindow = main is null ? new SignInWindow(signIn) : new MainWindow(main);
         MainWindow.Show();
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
         previous?.Close();
     }
 

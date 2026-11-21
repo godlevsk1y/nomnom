@@ -28,6 +28,8 @@ internal sealed class MainViewModel : ViewModel
     private string message;
     private bool accessNeedsRetry;
     private bool checkingAccess;
+    private bool adminAccessDenied;
+    private int accessCheckVersion;
 
     public MainViewModel(AccountsApi api, SignInViewModel signIn, string token, Identity identity, string warning)
     {
@@ -52,12 +54,13 @@ internal sealed class MainViewModel : ViewModel
     internal string Token { get; }
     internal bool IsCurrent => signIn.Main == this;
     internal Guid AccountId => identity.Id;
-    internal bool CanManageAccounts => IsCurrent && IsAdministrator && !AccessNeedsRetry && !checkingAccess;
+    internal bool CanManageAccounts => IsCurrent && ShowAccountsTab && !AccessNeedsRetry && !checkingAccess;
     public AccountsViewModel Accounts { get; }
     public Command NavigateCommand { get; }
     public Command SignOutCommand { get; }
     public Command RetryAccessCommand { get; }
     public bool IsAdministrator => identity.Role == "Administrator";
+    public bool ShowAccountsTab => IsAdministrator && !adminAccessDenied;
     public string DisplayName => $"{identity.FirstName} {identity.LastName}";
     public string RoleLabel => RoleOption.LabelFor(identity.Role);
     public string Section => section;
@@ -83,9 +86,17 @@ internal sealed class MainViewModel : ViewModel
                 await EndSessionAsync(failure.Text);
                 return true;
             case HttpStatusCode.Forbidden:
-                if (!checkingAccess)
+                if (!adminAccessDenied)
+                {
+                    adminAccessDenied = true;
+                    Notify(nameof(ShowAccountsTab));
+                    Accounts.LoseAccess();
+                    if (ShowAccounts)
+                        SetSection("Продукты");
+                    Message = failure.Text;
                     await CheckAccessAsync(failure.Text);
-                return !CanManageAccounts;
+                }
+                return true;
             default:
                 return false;
         }
@@ -93,20 +104,22 @@ internal sealed class MainViewModel : ViewModel
 
     private async Task CheckAccessAsync(string? denial = null)
     {
-        if (checkingAccess)
+        if (checkingAccess && denial is null)
             return;
+        var request = ++accessCheckVersion;
         checkingAccess = true;
         RefreshAccess();
         var result = await api.GetSessionAsync(Token);
-        checkingAccess = false;
-        if (!IsCurrent)
+        if (!IsCurrent || request != accessCheckVersion)
             return;
+        checkingAccess = false;
 
         if (result.Value is { } value)
         {
-            if (AccessNeedsRetry)
+            if (AccessNeedsRetry && !adminAccessDenied)
                 Message = "";
             AccessNeedsRetry = false;
+            adminAccessDenied = false;
             ChangeIdentity(new Identity(value.AccountId, value.FirstName, value.LastName, value.Role));
         }
         else if (result.Failure is { Status: HttpStatusCode.Unauthorized } expired)
@@ -128,7 +141,7 @@ internal sealed class MainViewModel : ViewModel
         identity = value;
         Notify(nameof(DisplayName));
         Notify(nameof(RoleLabel));
-        Notify(nameof(IsAdministrator));
+        Notify(nameof(ShowAccountsTab));
 
         if (hadAccess && !IsAdministrator)
         {

@@ -6,12 +6,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AuthService.Contracts.Accounts;
 using AuthService.Contracts.Sessions;
-using Godleback.Shared.Framework.Results;
 
 namespace Desktop.Services;
 
 internal sealed class AccountsApi(HttpClient http)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public Task<ApiResult<LoginResponse>> LoginAsync(string login, string password) =>
         SendAsync<LoginResponse>(HttpMethod.Post, "login", body: new LoginRequest(login, password),
             valid: response => IsSessionToken(response.Token) && IsActive(response.Account));
@@ -81,28 +82,81 @@ internal sealed class AccountsApi(HttpClient http)
             if (status == HttpStatusCode.NoContent && noContent is not null)
                 return new ApiResult<T>(noContent, null);
 
-            var envelope = await response.Content.ReadFromJsonAsync<Envelope<T>>(timeout.Token).ConfigureAwait(false);
-            if (status == HttpStatusCode.OK && noContent is null && envelope is { IsError: false, Error: null, Result: { } result } &&
-                (valid is null || valid(result)))
+            var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(timeout.Token).ConfigureAwait(false);
+            if (status == HttpStatusCode.OK && noContent is null &&
+                envelope.ValueKind == JsonValueKind.Object &&
+                envelope.TryGetProperty("isError", out var isError) && isError.ValueKind == JsonValueKind.False &&
+                envelope.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Null &&
+                envelope.TryGetProperty("result", out var resultBody) &&
+                resultBody.Deserialize<T>(JsonOptions) is { } result && (valid is null || valid(result)))
                 return new ApiResult<T>(result, null);
 
-            if (!response.IsSuccessStatusCode && envelope?.Error?.Messages is { Count: > 0 } messages &&
-                messages.All(message => !string.IsNullOrWhiteSpace(message?.Message)))
+            if (!response.IsSuccessStatusCode && ReadErrorMessages(envelope, response.StatusCode) is { } errors)
             {
-                var errors = messages.Select(message => new ApiMessage(message.Message, message.InvalidField)).ToArray();
-                return new ApiResult<T>(null, new ApiFailure(status, errors, status == HttpStatusCode.InternalServerError));
+                var unconfirmed = status == HttpStatusCode.InternalServerError ||
+                    status == HttpStatusCode.ServiceUnavailable && errors.All(message => message.Code != "session.unavailable");
+                return new ApiResult<T>(null, new ApiFailure(status, errors, unconfirmed));
             }
 
-            return Failed<T>(status, token is not null);
+            return Failed<T>(status, token is not null, "Сервер NomNom вернул неожиданный ответ.");
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or
-                                            OperationCanceledException or JsonException or NotSupportedException)
+        catch (OperationCanceledException)
         {
-            return Failed<T>(status, token is not null);
+            return Failed<T>(status, token is not null, "Сервер NomNom не ответил вовремя.");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            return Failed<T>(status, token is not null, "Связь с сервером NomNom прервана.");
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            return Failed<T>(status, token is not null, "Сервер NomNom вернул неожиданный ответ.");
         }
     }
 
-    private static ApiResult<T> Failed<T>(HttpStatusCode? status, bool hasSession) where T : class
+    private static IReadOnlyList<ApiMessage>? ReadErrorMessages(JsonElement envelope, HttpStatusCode status)
+    {
+        if (envelope.ValueKind != JsonValueKind.Object ||
+            !envelope.TryGetProperty("isError", out var isError) || isError.ValueKind != JsonValueKind.True ||
+            !envelope.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.Object ||
+            !error.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
+            !MatchesStatus(type.GetString(), status) ||
+            !error.TryGetProperty("messages", out var list) || list.ValueKind != JsonValueKind.Array ||
+            list.GetArrayLength() == 0)
+            return null;
+
+        var messages = new List<ApiMessage>(list.GetArrayLength());
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object ||
+                !item.TryGetProperty("code", out var code) || code.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(code.GetString()) ||
+                !item.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(message.GetString()))
+                return null;
+
+            var field = item.TryGetProperty("invalidField", out var invalidField) &&
+                invalidField.ValueKind == JsonValueKind.String ? invalidField.GetString() : null;
+            messages.Add(new ApiMessage(message.GetString()!, field, code.GetString()));
+        }
+        return messages;
+    }
+
+    private static bool MatchesStatus(string? type, HttpStatusCode status) => (type, (int)status) switch
+    {
+        ("Validation" or "Domain", 400) => true,
+        ("BadRequest", 400 or 405 or 413 or 415) => true,
+        ("Unauthorized", 401) => true,
+        ("Forbidden", 403) => true,
+        ("NotFound", 404) => true,
+        ("Conflict", 409) => true,
+        ("TooManyRequests", 429) => true,
+        ("Internal" or "Failure", 500) => true,
+        ("ServiceUnavailable", 503) => true,
+        _ => false,
+    };
+
+    private static ApiResult<T> Failed<T>(HttpStatusCode? status, bool hasSession, string fallback) where T : class
     {
         var message = status switch
         {
@@ -112,8 +166,7 @@ internal sealed class AccountsApi(HttpClient http)
             HttpStatusCode.Forbidden => "Сервер отказал в доступе.",
             HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout =>
                 "Не удалось связаться с Accounts через nginx. Повторите запрос позже.",
-            null => "Нет связи с сервером NomNom. Проверьте подключение и повторите запрос.",
-            _ => "Сервер NomNom вернул неожиданный ответ.",
+            _ => fallback,
         };
         return new ApiResult<T>(null, new ApiFailure(status, [new ApiMessage(message, null)], true));
     }
@@ -128,7 +181,7 @@ internal sealed class DeletionConfirmed
 
 internal sealed record ApiResult<T>(T? Value, ApiFailure? Failure) where T : class;
 
-internal sealed record ApiMessage(string Text, string? Field)
+internal sealed record ApiMessage(string Text, string? Field, string? Code = null)
 {
     public string DisplayText => Field switch
     {
@@ -144,5 +197,8 @@ internal sealed record ApiMessage(string Text, string? Field)
 
 internal sealed record ApiFailure(HttpStatusCode? Status, IReadOnlyList<ApiMessage> Messages, bool Unconfirmed)
 {
+    public bool AccountMissing => Status == HttpStatusCode.NotFound &&
+        Messages.Any(message => message.Code == "account.not_found");
+
     public string Text => string.Join(Environment.NewLine, Messages.Select(message => message.DisplayText));
 }

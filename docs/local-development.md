@@ -99,8 +99,8 @@ Add `nomnom` with the **Read** role.
 Required packages currently include `Godleback.Shared.Framework`, `Godleback.Shared.Core`, and `Godleback.Shared.Kernel`, including transitive dependencies.
 See [GitHub's package access instructions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#ensuring-workflow-access).
 
-The backend and Desktop jobs grant `contents: read` for checkout and `packages: read` for restore.
-Each job passes `GITHUB_TOKEN` through the existing NuGet credential environment variable without writing credentials to tracked configuration.
+The backend job grants `contents: read` for checkout and `packages: read` for restore.
+It passes `GITHUB_TOKEN` through the existing NuGet credential environment variable without writing credentials to tracked configuration.
 CI does not use a developer's token or local package cache.
 If restore returns HTTP 401 or 403, verify package Actions access and workflow permissions.
 
@@ -115,7 +115,7 @@ The suite generates credentials and temporary settings, uses unique Compose proj
 It does not need a developer's `.env` file.
 These checks cover PostgreSQL infrastructure and backend connection-string interpolation; they do not verify backend startup or HTTP endpoints.
 
-Desktop CI remains deferred.
+Desktop CI builds on both target platforms. Window behavior requires acceptance checks on each platform.
 The workflow does not deploy applications or publish packages.
 Verify the push-to-`main` trigger after the owner manually merges an approved PR.
 
@@ -395,7 +395,7 @@ Each required package must grant Actions read access to the NomNom repository, a
 Application test projects do not exist yet; their absence is acceptable during initial setup.
 A successful .NET test command without test projects does not verify application behavior.
 
-Desktop CI remains open for a separate discussion.
+The Desktop CI build matrix now runs on macOS and Windows.
 
 ## References
 

@@ -16,7 +16,7 @@
                 <Button Content="Блюда" Command="{Binding NavigateCommand}" CommandParameter="Блюда" />
                 <Button Content="Рецепты" Command="{Binding NavigateCommand}" CommandParameter="Рецепты" />
                 <Button Content="Пользователи" Command="{Binding NavigateCommand}" CommandParameter="Пользователи"
-                        Visibility="{Binding IsAdministrator, Converter={StaticResource VisibleWhenTrue}}" />
+                        Visibility="{Binding ShowAccountsTab, Converter={StaticResource VisibleWhenTrue}}" />
             </StackPanel>
         </Border>
 
