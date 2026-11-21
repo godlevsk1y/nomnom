@@ -1,0 +1,124 @@
+<UserControl x:Class="Desktop.Views.AccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid IsEnabled="{Binding CanBrowse}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <Label Content="Поиск по _имени или фамилии" Target="{Binding ElementName=SearchBox}"
+                       Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="_Найти" Command="{Binding SearchCommand}" Margin="6,0,0,0" />
+                    <TextBox x:Name="SearchBox" AutomationProperties.Name="Поиск по имени или фамилии"
+                             Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+                <Label Content="Фильтр по _роли" Target="{Binding ElementName=RoleFilter}" Style="{StaticResource FieldLabel}" />
+                <ComboBox x:Name="RoleFilter" AutomationProperties.Name="Фильтр по роли"
+                          ItemsSource="{Binding Filters}" SelectedItem="{Binding RoleFilter, Mode=TwoWay}"
+                          DisplayMemberPath="Label" Margin="0,0,0,10" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Text="{Binding ListMessage}" Style="{StaticResource Status}" Margin="0,0,0,8" />
+            <ListBox Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                     AutomationProperties.Name="Аккаунты" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="5,5,8,5">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <TextBlock Text="{Binding Login}" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding Role}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <WrapPanel Grid.Row="3" Margin="0,10,0,0">
+                <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="0,0,8,8" />
+                <Button Content="Назад" Command="{Binding PreviousCommand}" />
+                <Button Content="Далее" Command="{Binding NextCommand}" />
+                <Button Content="Обновить список" Command="{Binding ReloadCommand}" />
+            </WrapPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="{Binding FormMessage}" Style="{StaticResource Status}" />
+                <Button Content="Повторить загрузку аккаунта" Command="{Binding LoadDetailsCommand}"
+                        Visibility="{Binding ShowReadRetry, Converter={StaticResource VisibleWhenTrue}}"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding VerifiedValues}" Style="{StaticResource Status}" Margin="0,6,0,0" />
+
+                <StackPanel Visibility="{Binding ShowEditor, Converter={StaticResource VisibleWhenTrue}}">
+                    <Label Content="_Имя" Target="{Binding ElementName=FirstName}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="FirstName" AutomationProperties.Name="Имя"
+                             Text="{Binding Editor.FirstName, UpdateSourceTrigger=PropertyChanged}"
+                             IsReadOnly="{Binding IsEditorReadOnly}" />
+                    <Label Content="_Фамилия" Target="{Binding ElementName=LastName}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="LastName" AutomationProperties.Name="Фамилия"
+                             Text="{Binding Editor.LastName, UpdateSourceTrigger=PropertyChanged}"
+                             IsReadOnly="{Binding IsEditorReadOnly}" />
+                    <Label Content="_Логин" Target="{Binding ElementName=AccountLogin}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="AccountLogin" AutomationProperties.Name="Логин аккаунта"
+                             Text="{Binding Editor.Login, UpdateSourceTrigger=PropertyChanged}"
+                             IsReadOnly="{Binding IsEditorReadOnly}" />
+                    <Label Content="_Роль" Target="{Binding ElementName=AccountRole}" Style="{StaticResource FieldLabel}" />
+                    <ComboBox x:Name="AccountRole" AutomationProperties.Name="Роль аккаунта" ItemsSource="{Binding Roles}"
+                              SelectedItem="{Binding Editor.Role, Mode=TwoWay}" DisplayMemberPath="Label"
+                              IsEnabled="{Binding CanEdit}" />
+                    <WrapPanel Margin="0,14,0,0">
+                        <Button Content="_Сохранить" Command="{Binding SaveCommand}" />
+                        <Button Content="Сменить _пароль" Command="{Binding OpenPasswordCommand}" />
+                        <Button Content="_Удалить" Command="{Binding AskDeleteCommand}" />
+                        <Button Content="Закрыть форму" Command="{Binding CloseDraftCommand}" />
+                        <Button Content="Проверить данные на сервере" Command="{Binding VerifyCommand}"
+                                Visibility="{Binding ShowVerification, Converter={StaticResource VisibleWhenTrue}}" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <Border BorderThickness="1" BorderBrush="#D1D9E4" Background="White" Padding="12" Margin="0,8,0,0"
+                        Visibility="{Binding ShowPasswordForm, Converter={StaticResource VisibleWhenTrue}}">
+                    <StackPanel>
+                        <TextBlock Text="Смена пароля" FontWeight="SemiBold" />
+                        <TextBlock Text="Смена пароля завершит все сеансы этого аккаунта." TextWrapping="Wrap" />
+                        <Label Content="Новый _пароль" Target="{Binding ElementName=NewPassword}" Style="{StaticResource FieldLabel}" />
+                        <PasswordBox x:Name="NewPassword" AutomationProperties.Name="Новый пароль"
+                                     IsEnabled="{Binding CanSubmitPassword}" />
+                        <Label Content="П_одтверждение пароля" Target="{Binding ElementName=Confirmation}" Style="{StaticResource FieldLabel}" />
+                        <PasswordBox x:Name="Confirmation" AutomationProperties.Name="Подтверждение пароля"
+                                     IsEnabled="{Binding CanSubmitPassword}" />
+                        <TextBlock Text="{Binding PasswordMessage}" Style="{StaticResource Status}" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="Сохранить пароль" Click="SavePasswordClicked" IsEnabled="{Binding CanSubmitPassword}" />
+                            <Button Content="Отмена" Command="{Binding ClosePasswordCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border BorderThickness="1" BorderBrush="#D1D9E4" Background="White" Padding="12" Margin="0,8,0,0"
+                        Visibility="{Binding ShowDeleteConfirmation, Converter={StaticResource VisibleWhenTrue}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding DeletePrompt}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="Подтвердить удаление" Command="{Binding DeleteCommand}" />
+                            <Button Content="Отмена" Command="{Binding CancelDeleteCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

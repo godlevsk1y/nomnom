@@ -78,17 +78,18 @@ The [CI prerequisites](#continuous-integration) describe the required package ac
 
 [The CI workflow](../.github/workflows/ci.yml) runs on pull requests targeting `main`, including updates, and pushes to `main`.
 It has no path filters.
-Two independent jobs run on GitHub-hosted Linux runners:
+Checks run on GitHub-hosted runners.
 
 | Job | Checks |
 | --- | --- |
 | Backend build and tests | Restore, Release build, and Release tests for AuthService, CatalogService, and FileService, processed sequentially. |
+| Desktop build | Release build on macOS and Windows. |
 | PostgreSQL acceptance tests | Only `infra/tests/test_postgres.py`, using Python 3.13, Docker, and Docker Compose. |
 
 The backend job installs the SDK selected by `global.json`, including its stable SDK and roll-forward policy.
 It preserves `NuGet.Config` package source mapping and the shared warnings-as-errors setting.
 Builds use `--no-restore`; tests use `--no-build --no-restore` against the Release output.
-Each command failure fails its job, and either failed job fails the workflow.
+Each command failure fails its job and the workflow.
 
 ### Package access prerequisites
 
@@ -98,8 +99,8 @@ Add `nomnom` with the **Read** role.
 Required packages currently include `Godleback.Shared.Framework`, `Godleback.Shared.Core`, and `Godleback.Shared.Kernel`, including transitive dependencies.
 See [GitHub's package access instructions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#ensuring-workflow-access).
 
-The backend job grants `contents: read` for checkout and `packages: read` for restore.
-It passes `GITHUB_TOKEN` through the existing NuGet credential environment variable without writing credentials to tracked configuration.
+The backend and Desktop jobs grant `contents: read` for checkout and `packages: read` for restore.
+Each job passes `GITHUB_TOKEN` through the existing NuGet credential environment variable without writing credentials to tracked configuration.
 CI does not use a developer's token or local package cache.
 If restore returns HTTP 401 or 403, verify package Actions access and workflow permissions.
 

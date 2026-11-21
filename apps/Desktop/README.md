@@ -1,7 +1,8 @@
 # Desktop
 
-Desktop contains one WPF application with an empty NomNom window.
-It runs independently of Docker Compose and requires no backend services, database, environment file, or GitHub Packages credentials.
+Desktop provides sign-in, catalog navigation, and account administration in WPF.
+The catalog tabs show their current availability.
+Desktop runs outside Docker Compose and uses AuthService through nginx.
 
 The project pins [LibreWPF.Sdk/0.1.0-preview.69](https://www.nuget.org/packages/LibreWPF.Sdk/0.1.0-preview.69).
 It retains `net10.0-windows`, `UseWPF`, and `WinExe`, including on macOS.
@@ -26,6 +27,7 @@ cc --version
 
 ## Build
 
+Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-packages) for the shared AuthService contracts.
 Run these commands from the repository root on either platform.
 
 ```sh
@@ -35,9 +37,12 @@ dotnet build apps/Desktop/Desktop.slnx --no-restore
 
 The project inherits shared build settings from `Directory.Build.props` and central package management from `Directory.Packages.props`.
 `CentralPackageVersionOverrideEnabled` remains enabled so the pinned SDK can supply its dependency versions through `VersionOverride`.
-The root `NuGet.Config` routes Desktop's public dependencies to nuget.org.
+
 
 ## Launch
+
+Start nginx and AuthService with the [local development stack](../../docs/local-development.md#start-and-inspect).
+Use an active NomNom account to sign in.
 
 Run this command from the repository root on macOS or Windows after building.
 
@@ -45,15 +50,20 @@ Run this command from the repository root on macOS or Windows after building.
 dotnet run --project apps/Desktop/src/Desktop/Desktop.csproj --no-build --no-restore
 ```
 
-The application should open an empty window titled `NomNom`.
-Close the window with its native close control.
-The application should then exit.
-Build success alone does not verify visible-window behavior; check opening and closing separately on each platform.
+Desktop connects to `http://localhost` by default.
+Set `NOMNOM_SERVER_URL` to override the nginx origin, for example `http://localhost:8080`.
+Use HTTPS for a remote origin.
+The client adds the `/api/auth/` prefix to requests.
+
+Desktop opens the main window after AuthService confirms the saved session.
+The client stores the session token with Windows DPAPI or macOS Keychain.
+Use the sign-out button to end the session and clear the stored token.
+Closing the window preserves the session for the next launch.
 
 ## Structure
 
-`App.xaml` supplies the application entry point and opens `Views/MainWindow.xaml` through `StartupUri`.
-The window's code-behind only initializes its XAML.
-Future behavior follows Model–View–ViewModel (MVVM), which separates views from presentation logic and domain data.
-ViewModels, commands, bindings, models, and an MVVM library remain deferred until behavior needs them.
-`tests/` reserves the agreed directory layout and contains no test projects or tests.
+`App.xaml` supplies shared styles and resources.
+`App.xaml.cs` configures the client and opens the window for the current session state.
+`Views/` supplies the WPF windows and bindings.
+`ViewModels/` handles navigation, forms, and commands.
+`Services/` handles session storage and HTTP requests to AuthService.

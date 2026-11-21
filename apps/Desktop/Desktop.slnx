@@ -2,5 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Desktop/Desktop.csproj" />
   </Folder>
+  <Folder Name="/contracts/">
+    <Project Path="../AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
 </Solution>

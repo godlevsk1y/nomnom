@@ -1,11 +1,13 @@
 using System.Windows;
+using Desktop.ViewModels;
 
 namespace Desktop.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    internal MainWindow(MainViewModel model)
     {
         InitializeComponent();
+        DataContext = model;
     }
 }

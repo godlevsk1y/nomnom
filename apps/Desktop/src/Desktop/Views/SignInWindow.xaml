@@ -1,0 +1,24 @@
+<Window x:Class="Desktop.Views.SignInWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NomNom · Вход" Width="440" Height="430" MinWidth="360" MinHeight="360"
+        Style="{StaticResource {x:Type Window}}" WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="36,28">
+            <TextBlock Text="Вход в NomNom" Style="{StaticResource Heading}" />
+            <StackPanel IsEnabled="{Binding CanSignIn}">
+                <Label Content="_Логин" Target="{Binding ElementName=LoginBox}" Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="LoginBox" AutomationProperties.Name="Логин"
+                         Text="{Binding Login, UpdateSourceTrigger=PropertyChanged}" />
+                <Label Content="_Пароль" Target="{Binding ElementName=Password}" Style="{StaticResource FieldLabel}" />
+                <PasswordBox x:Name="Password" AutomationProperties.Name="Пароль" />
+                <Button Content="_Войти" Click="SignInClicked" IsDefault="True"
+                        HorizontalAlignment="Left" Margin="0,16,0,12" />
+            </StackPanel>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource Status}" />
+            <Button Content="{Binding RetryLabel}" Command="{Binding RetryCommand}"
+                    Visibility="{Binding ShowRetry, Converter={StaticResource VisibleWhenTrue}}"
+                    HorizontalAlignment="Left" Margin="0,12,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>
