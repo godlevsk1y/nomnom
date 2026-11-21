@@ -10,7 +10,7 @@ public partial class App : Application
 {
     private HttpClient? http;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -33,9 +33,12 @@ public partial class App : Application
         var signIn = new SignInViewModel(new AccountsApi(http), SessionTokenStore.ForCurrentPlatform(server));
         signIn.ScreenChanged += main => ShowScreen(signIn, main);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        await signIn.CheckSavedSessionAsync();
-        if (MainWindow is null)
-            ShowScreen(signIn, null);
+        UiThread.Run(Dispatcher, async () =>
+        {
+            await signIn.CheckSavedSessionAsync();
+            if (MainWindow is null)
+                ShowScreen(signIn, null);
+        });
     }
 
     private void ShowScreen(SignInViewModel signIn, MainViewModel? main)
