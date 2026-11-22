@@ -1,0 +1,57 @@
+name: Publish AuthService.Contracts
+
+on:
+  push:
+    tags: ['authservice-contracts/v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CONTRACTS_PROJECT: apps/AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj
+      NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Pack the tagged version
+        run: |
+          version=$(dotnet msbuild "$CONTRACTS_PROJECT" -getProperty:PackageVersion)
+          if [[ "$GITHUB_REF_NAME" != "authservice-contracts/v$version" ]]; then
+            echo "The tag must match the project package version ($version)."
+            exit 1
+          fi
+          dotnet pack "$CONTRACTS_PROJECT" -c Release -o "$RUNNER_TEMP/contracts-package"
+      - name: Publish to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget push "$RUNNER_TEMP/contracts-package"/AuthService.Contracts.*.nupkg \
+            --source github --api-key "$GITHUB_TOKEN"
+
+  verify-file-service:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Restore FileService from GitHub Packages
+        run: dotnet restore apps/FileService/FileService.slnx --no-http-cache
+      - name: Build and test FileService
+        run: dotnet test apps/FileService/FileService.slnx -c Release --no-restore

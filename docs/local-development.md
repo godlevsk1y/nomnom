@@ -32,7 +32,7 @@ Application projects can override these defaults, including Desktop's `net10.0-w
 
 The root `NuGet.Config` applies to all applications beneath this repository.
 It defines nuget.org and the `godlevsk1y` GitHub Packages feed.
-Package source mapping sends `Godleback.Shared.*` exclusively to GitHub Packages and other packages to nuget.org.
+Package source mapping sends `Godleback.Shared.*` and `AuthService.Contracts` to GitHub Packages. Other packages use nuget.org.
 The shared libraries currently include `Godleback.Shared.Core`, `Godleback.Shared.Framework`, and `Godleback.Shared.Kernel`.
 Their source repository is [godleback-shared](https://github.com/godlevsk1y/godleback-shared).
 

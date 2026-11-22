@@ -1,4 +1,6 @@
 using FileService.Core.Database;
+using FileService.Core.Features.Photos;
+using FileService.Infrastructure.Postgres.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,7 @@ public static class DependencyInjectionExtensions
         );
 
         services.AddScoped<IDbConnectionFactory, NpgsqlConnectionFactory>();
+        services.AddScoped<IPhotosRepository, PhotosRepository>();
 
         return services;
     }

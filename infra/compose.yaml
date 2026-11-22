@@ -177,6 +177,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       DOTNET_ENVIRONMENT: Production
+      AuthServiceOptions__BaseAddress: http://auth-service:8080
       ConnectionStrings__FileServiceDbContext: >-
         Host=postgres;Database=${FILE_DB_NAME:?Set FILE_DB_NAME in .env};Username=${FILE_DB_USER:?Set FILE_DB_USER in .env};Password="${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80

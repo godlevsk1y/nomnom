@@ -1,10 +1,29 @@
 # FileService
 
-FileService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
-Domain and Contracts are empty; Core provides dependency registration and `IDbConnectionFactory`.
-Infrastructure.Postgres provides an empty `FileServiceDbContext`, a shared `NpgsqlDataSource`, and `NpgsqlConnectionFactory`.
-Web mirrors CatalogService's `Program`, `AddProgramDependencies`, and `Configure` structure and uses Minimal API without MVC registration.
-FileService retains Photos ownership; this foundation adds no photo operations, migrations, entity configurations, or domain tables.
+FileService stores and serves original photo files. It assigns a photo ID independently of the catalog record that will use it.
+
+## Photo API
+
+| Operation | Ingress path | Access | Success |
+| --- | --- | --- | --- |
+| Upload a photo | `POST /api/file/photos` | Bearer session with the current Administrator or Manager role | HTTP 201 with `result.photoId` in the Shared Envelope |
+| Retrieve a photo | `GET /api/file/photos/{photoId}` | Public | HTTP 200 with the original bytes and the detected image media type |
+
+Use `/photos` in place of `/api/file/photos` for direct requests to FileService.
+
+Send one file in the `photo` field of a `multipart/form-data` request.
+FileService accepts JPEG and PNG up to 5 MiB and 16 million pixels.
+It identifies the format from the bytes, decodes the image to validate it, and stores the bytes it received.
+The request body limit is 6 MiB, including multipart headers and boundaries.
+Nginx returns its own HTTP 413 response if the request exceeds that limit at the ingress.
+
+FileService checks the current session and role with AuthService for each upload.
+It returns HTTP 401 for an invalid or missing session and HTTP 403 for an insufficient role.
+If it cannot check access, it returns HTTP 503. A failed upload returns no photo ID.
+Invalid photos return HTTP 400. Files over 5 MiB return HTTP 413.
+
+Use the ID to construct the public photo link. An unknown ID returns HTTP 404.
+A stored photo remains available by its link after a FileService restart.
 
 ## Build
 
@@ -13,6 +32,16 @@ Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-pa
 ```sh
 dotnet build apps/FileService/FileService.slnx
 ```
+
+## Test
+
+Start Docker, then run the HTTP integration tests from the repository root.
+
+```sh
+dotnet test apps/FileService/FileService.slnx
+```
+
+The tests start PostgreSQL 18, apply the FileService migrations, and control AuthService responses through a test double.
 
 ## Start with Compose
 
@@ -23,8 +52,14 @@ Complete the [local environment setup](../../docs/local-development.md#initial-s
 Configure `FILE_DB_NAME`, `FILE_DB_USER`, and `FILE_DB_PASSWORD` in `.env`.
 Compose interpolates the connection string directly for both the application and its migration container.
 See the [backend connection-string instructions](../../docs/local-development.md#backend-connection-strings) for details.
-Export `NuGetPackageSourceCredentials_github` in the shell that runs Compose.
-Docker uses this variable through a BuildKit secret during package restoration and bundle creation.
+Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-packages).
+Export the same credential string for the Compose BuildKit secret.
+
+```sh
+export GITHUB_PACKAGES_TOKEN="$NuGetPackageSourceCredentials_github"
+```
+
+Docker uses the secret during package restoration and bundle creation.
 The Dockerfile does not copy credentials into image layers or runtime containers.
 
 ```sh
@@ -66,6 +101,9 @@ For execution outside Compose, supply `ConnectionStrings__FileServiceDbContext` 
 Use a prepared PostgreSQL database reachable from the application host.
 The development configuration publishes PostgreSQL at `127.0.0.1:5432` by default.
 `POSTGRES_HOST` and `POSTGRES_PORT` override this address and port.
+Set `AuthServiceOptions__BaseAddress` to the AuthService URL. Compose uses `http://auth-service:8080`.
+For direct local startup, the default is `http://localhost:5101`.
+FileService waits up to five seconds for AuthService by default. Set `AuthServiceOptions__Timeout` to change the timeout.
 Set `Seq__ServerUrl` to a reachable Seq address.
 Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
@@ -86,10 +124,8 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-Issue #34 excludes migration classes and entity configurations, replacing the original baseline requirement.
-The bundle therefore contains no migrations and establishes no baseline migration record.
-EF Core can create its empty migration-history table; repeated execution applies no schema migrations.
-Add real migrations only when a later task requires them.
+The migration bundle creates the `photos` table.
+Each row stores the photo ID, its image media type, and its original bytes in a `bytea` column.
 
 To execute the bundle again against the existing database:
 
