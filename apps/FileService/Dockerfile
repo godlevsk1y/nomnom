@@ -24,12 +24,16 @@ COPY apps/FileService/src/FileService.Contracts/FileService.Contracts.csproj \
 COPY apps/FileService/src/FileService.Infrastructure.Postgres/FileService.Infrastructure.Postgres.csproj \
      apps/FileService/src/FileService.Infrastructure.Postgres/
 
+COPY apps/AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj \
+     apps/AuthService/src/AuthService.Contracts/
+
 RUN --mount=type=secret,id=github_nuget_credentials,env=NuGetPackageSourceCredentials_github,required=true \
     dotnet restore \
     apps/FileService/src/FileService.Web/FileService.Web.csproj \
     --configfile NuGet.Config
 
 COPY apps/FileService/src/ apps/FileService/src/
+COPY apps/AuthService/src/AuthService.Contracts/ apps/AuthService/src/AuthService.Contracts/
 
 RUN dotnet publish \
     apps/FileService/src/FileService.Web/FileService.Web.csproj \

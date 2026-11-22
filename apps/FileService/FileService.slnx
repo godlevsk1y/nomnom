@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/dependencies/">
+    <Project Path="../AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/FileService.Domain/FileService.Domain.csproj" />
     <Project Path="src/FileService.Core/FileService.Core.csproj" />
@@ -6,5 +9,7 @@
     <Project Path="src/FileService.Web/FileService.Web.csproj" />
     <Project Path="src/FileService.Contracts/FileService.Contracts.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/FileService.IntegrationTests/FileService.IntegrationTests.csproj" />
+  </Folder>
 </Solution>

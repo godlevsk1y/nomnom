@@ -1,3 +1,4 @@
+using AuthService.Contracts.Authentication;
 using FileService.Core;
 using FileService.Infrastructure.Postgres;
 using FileService.Web.Logging;
@@ -20,6 +21,7 @@ public static class DependencyInjectionExtensions
     {
         services.AddSerilogLogging(configuration);
 
+        services.AddAuthServiceAuthentication(configuration);
         services.AddOpenApi();
         services.AddHealthCheckEndpoints(configuration);
 

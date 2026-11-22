@@ -38,7 +38,7 @@ public class RemoteSessionAuthenticationHandler(
         var result = await communication.GetCurrentSessionAsync(tokenHash, Context.RequestAborted);
         if (result.IsFailure)
         {
-            _error = result.Error;
+            _error = result.Error.Type == ErrorType.Unauthorized ? result.Error : SessionUnavailable();
             return AuthenticateResult.Fail("Session authentication failed.");
         }
 

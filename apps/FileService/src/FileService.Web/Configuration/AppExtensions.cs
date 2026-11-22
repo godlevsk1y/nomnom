@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FileService.Web.Endpoints;
 using Godleback.Shared.Framework.Middlewares;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -48,6 +49,9 @@ public static class AppExtensions
             };
         });
         app.UseExceptionMiddleware();
+        app.UseRequestErrors();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         if (!app.Environment.IsProduction())
         {
@@ -56,6 +60,7 @@ public static class AppExtensions
         }
 
         app.ConfigureHealthChecks();
+        app.MapPhotosEndpoints();
 
         return app;
     }
@@ -65,12 +70,12 @@ public static class AppExtensions
         app.MapHealthChecks("/health/live", new HealthCheckOptions()
         {
             Predicate = check => check.Tags.Contains("live"),
-        });
+        }).AllowAnonymous();
 
         app.MapHealthChecks("/health/ready", new HealthCheckOptions()
         {
             Predicate = check => check.Tags.Contains("ready"),
-        });
+        }).AllowAnonymous();
 
         return app;
     }
