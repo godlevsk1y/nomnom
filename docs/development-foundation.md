@@ -6,7 +6,7 @@ Unresolved details remain design questions rather than implementation requiremen
 ## Implementation stack
 
 All applications use C# and .NET 10.
-The desktop client uses WPF through `LibreWPF.Sdk/0.1.0-preview.69`; backend applications use ASP.NET Core.
+The desktop client uses WPF on Windows. Backend applications use ASP.NET Core.
 Microservices use PostgreSQL for database data.
 See [the implementation stack](adr/0011-dotnet-implementation-stack.md) and [the database decision](adr/0012-postgresql-service-data.md).
 
@@ -108,15 +108,8 @@ The [CQRS decision](adr/0017-cqrs-and-direct-sql-queries.md) records command and
 ## Desktop structure
 
 Desktop uses the Model–View–ViewModel (MVVM) pattern.
-Its project uses the owner-selected `LibreWPF.Sdk/0.1.0-preview.69` to support execution on macOS while retaining WPF.
-The published SDK example keeps `TargetFramework` as `net10.0-windows`, `UseWPF` enabled, and `OutputType` as `WinExe`.
-The [published SDK documentation](https://www.nuget.org/packages/LibreWPF.Sdk/) describes the portable runtime and default renderer.
-The scaffold uses the default `ManagedPortable` renderer.
-The pinned SDK's macOS build targets invoke a C compiler (`cc`) for their compatibility library; macOS setup instructions must include this prerequisite.
-Its injected package references use `VersionOverride` when central package management is enabled, so `CentralPackageVersionOverrideEnabled` must remain enabled.
-SDK-injected dependency versions follow the pinned SDK rather than central package-version entries.
-These details were checked against the [published version's package archive](https://api.nuget.org/v3-flatcontainer/librewpf.sdk/0.1.0-preview.69/librewpf.sdk.0.1.0-preview.69.nupkg).
-See [the desktop portability decision](adr/0015-librewpf-desktop-on-macos.md).
+Its project uses `Microsoft.NET.Sdk` with `TargetFramework` set to `net10.0-windows`, `UseWPF` enabled, and `OutputType` set to `WinExe`.
+See the [Desktop build and launch instructions](../apps/Desktop/README.md).
 The initial scaffold still contains only the application entry point and an empty window.
 The scaffold has one Desktop project; ViewModels and an MVVM library are deferred until the first UI behavior requires them.
 
@@ -206,12 +199,11 @@ Credential changes require a separate explicit operation, to be documented in th
 - Stop PostgreSQL and verify HTTP 503 from readiness while liveness remains HTTP 200.
 - Restore PostgreSQL and verify readiness returns HTTP 200.
 - Omit a required setting and verify a clear error without secret values.
-- Build and run Desktop with an empty window on macOS and Windows.
+- Build and run Desktop with an empty window on Windows.
 
 These are acceptance criteria for the implementation; the design discussion has not executed these checks.
 
 ## Specification publication
 
 At the owner's request, the discussion was synthesized into [implementation specification #29](https://github.com/godlevsk1y/nomnom/issues/29), labelled `ready-for-agent`.
-The owner confirmed the acceptance boundaries and criteria during the discussion, including macOS Desktop execution through LibreWPF.
 At publication, the discussion had prepared documentation and published the specification; application scaffolding, builds, and runtime checks had not started.

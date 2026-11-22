@@ -7,7 +7,7 @@ The remaining decisions are listed at the end.
 ## Purpose and application
 
 NomNom provides one shared catalog with a user account system.
-The client is a WPF application.
+The client is a WPF application that runs only on Windows.
 Multiple WPF clients can work with the shared catalog concurrently.
 The backend uses microservices to practise production development of a working distributed system.
 Each microservice owns its data; see [the architecture decision](adr/0001-wpf-client-and-microservice-backend.md).
