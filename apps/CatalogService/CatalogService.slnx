@@ -6,5 +6,7 @@
     <Project Path="src/CatalogService.Web/CatalogService.Web.csproj" />
     <Project Path="src/CatalogService.Contracts/CatalogService.Contracts.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/CatalogService.Domain.Tests/CatalogService.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
