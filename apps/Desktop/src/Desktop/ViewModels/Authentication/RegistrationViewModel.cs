@@ -1,4 +1,4 @@
-using Desktop.Models.Accounts;
+using AuthService.Contracts.Accounts;
 using Desktop.Services.Authentication;
 using Desktop.ViewModels.Common;
 
@@ -35,7 +35,7 @@ internal sealed class RegistrationViewModel(AuthApiClient authApi, string login)
         set => Change(ref _role, value);
     }
 
-    public Task<string?> RegisterAsync(string password, string confirmation) => RunAsync<string>(async () =>
+    public Task<AccountDto?> RegisterAsync(string password, string confirmation) => RunAsync<AccountDto>(async () =>
     {
         if (string.IsNullOrWhiteSpace(FirstName) || string.IsNullOrWhiteSpace(LastName) ||
             string.IsNullOrWhiteSpace(Login) || string.IsNullOrEmpty(password) || string.IsNullOrEmpty(confirmation))
@@ -50,7 +50,7 @@ internal sealed class RegistrationViewModel(AuthApiClient authApi, string login)
             return null;
         }
 
-        var registration = new RegistrationRequest(FirstName, LastName, Login, password, confirmation, Role);
+        var registration = new RegisterAccountRequest(FirstName, LastName, Login, password, confirmation, Role);
         return await authApi.RegisterAsync(registration, CancellationToken.None);
     });
 }

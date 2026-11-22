@@ -113,12 +113,12 @@ This clarification supersedes the source documents' reference to the Cook role.
 
 - Only Administrators can create, list, view, edit, and delete Accounts through the administrative API, including Accounts of other Administrators.
 - Administrative editing includes Profile data, login, and role.
-- This work adds no WPF interface for Account administration.
+- Administrators manage Accounts in the WPF application's Users tab. The tab lists active Accounts by page, supports creating Accounts of any role, and opens the selected Account's details in place.
+- The WPF editor displays the Account ID and allows changes to first name, last name, login, and role. Password replacement opens a separate dialog. Deletion requires confirmation.
 - Administrative creation requires first name, last name, login, and password; it defaults to Chef and accepts any of the three roles.
 - Administrative lists are paginated and support searching first name or last name; login search is outside this work.
 - Deleted Accounts are unavailable through the administrative API, including lists, direct reads, and edits.
 - Users of every role can edit their own Profile and change their own password under the same rules.
-- An operator appoints and changes roles outside the user application.
 - During initial deployment, the system automatically creates the first Administrator when the database contains no Accounts.
 - The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
 - The system applies registration validation rules to those names, login, and password.

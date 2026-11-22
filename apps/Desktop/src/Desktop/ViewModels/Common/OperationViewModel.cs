@@ -30,10 +30,10 @@ internal abstract class OperationViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
-    protected async Task<T?> RunAsync<T>(Func<Task<T?>> operation) where T : class
+    protected async Task<T?> RunAsync<T>(Func<Task<T?>> operation)
     {
         if (!IsReady)
-            return null;
+            return default;
 
         IsReady = false;
         Message = string.Empty;
@@ -44,7 +44,7 @@ internal abstract class OperationViewModel : INotifyPropertyChanged
         catch (Exception exception) when (exception is AuthApiException or SessionStorageException)
         {
             Message = exception.Message;
-            return null;
+            return default;
         }
         finally
         {

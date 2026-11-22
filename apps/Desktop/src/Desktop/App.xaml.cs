@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
-using Desktop.Models.Sessions;
+using AuthService.Contracts.Accounts;
+using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Authentication;
@@ -37,10 +38,10 @@ public partial class App : Application
 
         var login = new LoginViewModel(_sessions);
         var session = await login.RestoreAsync();
-        if (session is null)
-            ShowWindow(new LoginWindow(login));
+        if (session is { } restored)
+            ShowMain(restored.Token, restored.Session);
         else
-            ShowMain(session);
+            ShowWindow(new LoginWindow(login));
     }
 
     internal void ShowLogin(string login = "", string message = "") =>
@@ -49,8 +50,14 @@ public partial class App : Application
     internal void ShowRegistration(string login) =>
         ShowWindow(new RegistrationWindow(new RegistrationViewModel(_authApi, login)));
 
-    internal void ShowMain(SignedInSession session) =>
-        ShowWindow(new MainWindow(new MainWindowViewModel(_sessions, session)));
+    internal void ShowMain(LoginResponse login) =>
+        ShowMain(login.Token, login.Account.Id, login.Account.FirstName, login.Account.LastName, login.Account.Role);
+
+    internal void ShowMain(string token, SessionResponse session) =>
+        ShowMain(token, session.AccountId, session.FirstName, session.LastName, session.Role);
+
+    private void ShowMain(string token, Guid accountId, string firstName, string lastName, string role) =>
+        ShowWindow(new MainWindow(new MainWindowViewModel(_sessions, _authApi, token, accountId, firstName, lastName, role)));
 
     private void ShowWindow(Window window)
     {

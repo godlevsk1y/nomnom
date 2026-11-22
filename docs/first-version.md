@@ -353,7 +353,6 @@ Ordinary registration accepts Chef or Manager, with Chef as the default.
 Registration through the API cannot assign Administrator.
 The operator supplies the first Administrator's first name, last name, login, and password through deployment settings.
 The system applies registration validation rules to those names, login, and password.
-An operator appoints and changes roles outside the user application after initial setup.
 Deployment against a nonempty Account store does not create another Administrator or reset existing credentials.
 Concurrent initial deployments must create exactly one initial Administrator.
 Handling missing or invalid provisioning data is deferred to later implementation design.
@@ -368,7 +367,9 @@ New accounts receive the Chef role by default; registration may explicitly selec
 The [customer role permissions](../requirements.md#role-permissions) govern access to catalog operations.
 Only Administrators can create, list, view, edit, and delete Accounts through the administrative API, including Accounts of other Administrators.
 Administrative editing includes Profile data, login, and role.
-This work adds no WPF interface for Account administration.
+Administrators manage active Accounts through the Users tab in WPF.
+The tab shows a paginated list and the selected Account's editable details. The Account ID is read-only.
+Administrators can create an Account of any role, replace an Account's password in a separate dialog, and delete an Account after confirmation.
 Ordinary registration remains separate from administrative Account creation and cannot assign Administrator.
 Administrative creation requires first name, last name, login, and password; it defaults to Chef and accepts any of the three roles.
 Administrative creation and editing preserve the existing name, login, and password validation rules.

@@ -16,12 +16,12 @@ public partial class RegistrationWindow : Window
 
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
-        var login = await _viewModel.RegisterAsync(PasswordInput.Password, ConfirmationInput.Password);
-        if (login is not null && IsVisible)
+        var account = await _viewModel.RegisterAsync(PasswordInput.Password, ConfirmationInput.Password);
+        if (account is not null && IsVisible)
         {
             PasswordInput.Clear();
             ConfirmationInput.Clear();
-            ((App)Application.Current).ShowLogin(login, "Аккаунт создан. Войдите с вашим паролем.");
+            ((App)Application.Current).ShowLogin(account.Login, "Аккаунт создан. Войдите с вашим паролем.");
         }
     }
 

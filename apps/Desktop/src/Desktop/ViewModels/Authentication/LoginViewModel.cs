@@ -1,5 +1,6 @@
 using System.Net;
-using Desktop.Models.Sessions;
+using AuthService.Contracts.Accounts;
+using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Common;
@@ -30,7 +31,7 @@ internal sealed class LoginViewModel : OperationViewModel
         private set => Change(ref field, value);
     }
 
-    public Task<SignedInSession?> RestoreAsync() => RunAsync<SignedInSession>(async () =>
+    public Task<(string Token, SessionResponse Session)?> RestoreAsync() => RunAsync(async () =>
     {
         CanRetry = false;
         try
@@ -44,7 +45,7 @@ internal sealed class LoginViewModel : OperationViewModel
         }
     });
 
-    public Task<SignedInSession?> SignInAsync(string password) => RunAsync<SignedInSession>(async () =>
+    public Task<LoginResponse?> SignInAsync(string password) => RunAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(Login) || string.IsNullOrEmpty(password))
         {
@@ -52,6 +53,6 @@ internal sealed class LoginViewModel : OperationViewModel
             return null;
         }
 
-        return await _sessions.SignInAsync(Login, password, CancellationToken.None);
+        return await _sessions.SignInAsync(new LoginRequest(Login, password), CancellationToken.None);
     });
 }

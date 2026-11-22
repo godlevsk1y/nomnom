@@ -4,31 +4,28 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AuthService.Contracts.Accounts;
+using AuthService.Contracts.Sessions;
 using Desktop.Models.Accounts;
-using Desktop.Models.Sessions;
 
 namespace Desktop.Services.Authentication;
 
-internal sealed class AuthApiClient(HttpClient httpClient)
+internal sealed partial class AuthApiClient(HttpClient httpClient)
 {
     private const string InvalidResponse = "Служба авторизации вернула неожиданный ответ. Повторите попытку позже.";
     private const string ServiceUnavailable = "Не удалось связаться со службой авторизации. Повторите попытку позже.";
 
-    private sealed record LoginRequest(string Login, string Password);
-    private sealed record RegisteredAccount(string Login);
-    private sealed record LogoutResponse(bool SignedOut);
-
-    public async Task<SignedInSession> SignInAsync(string login, string password, CancellationToken cancellationToken)
+    public async Task<LoginResponse> SignInAsync(LoginRequest credentials, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "login")
         {
-            Content = JsonContent.Create(new LoginRequest(login, password))
+            Content = JsonContent.Create(credentials)
         };
 
-        var session = await SendAsync<SignedInSession>(request, HttpStatusCode.OK, cancellationToken);
+        var session = await SendAsync<LoginResponse>(request, HttpStatusCode.OK, cancellationToken);
         if (session.Token is not { Length: 43 } ||
             session.Token.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_')) ||
-            !IsValidProfile(session.Account))
+            !IsValidAccount(session.Account))
         {
             throw new AuthApiException(InvalidResponse);
         }
@@ -36,7 +33,7 @@ internal sealed class AuthApiClient(HttpClient httpClient)
         return session;
     }
 
-    public async Task<string> RegisterAsync(RegistrationRequest registration, CancellationToken cancellationToken)
+    public async Task<AccountDto> RegisterAsync(RegisterAccountRequest registration, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "register")
         {
@@ -45,11 +42,7 @@ internal sealed class AuthApiClient(HttpClient httpClient)
 
         try
         {
-            var account = await SendAsync<RegisteredAccount>(request, HttpStatusCode.Created, cancellationToken);
-            if (string.IsNullOrWhiteSpace(account.Login))
-                throw new AuthApiException(InvalidResponse);
-
-            return account.Login;
+            return await ReadAccountAsync(request, HttpStatusCode.Created, cancellationToken);
         }
         catch (AuthApiException exception) when (exception.OutcomeUnconfirmed)
         {
@@ -57,25 +50,25 @@ internal sealed class AuthApiClient(HttpClient httpClient)
         }
     }
 
-    public async Task<AccountProfile> GetCurrentAccountAsync(string token, CancellationToken cancellationToken)
+    public async Task<SessionResponse> GetCurrentSessionAsync(string token, CancellationToken cancellationToken)
     {
-        using var request = CreateSessionRequest(HttpMethod.Get, token);
-        var account = await SendAsync<AccountProfile>(request, HttpStatusCode.OK, cancellationToken);
-        if (!IsValidProfile(account))
+        using var request = CreateAuthorizedRequest(HttpMethod.Get, "session", token);
+        var session = await SendAsync<SessionResponse>(request, HttpStatusCode.OK, cancellationToken);
+        if (!IsValidProfile(session.AccountId, session.FirstName, session.LastName, session.Role))
             throw new AuthApiException(InvalidResponse);
 
-        return account;
+        return session;
     }
 
     public async Task SignOutAsync(string token, CancellationToken cancellationToken)
     {
-        using var request = CreateSessionRequest(HttpMethod.Delete, token);
+        using var request = CreateAuthorizedRequest(HttpMethod.Delete, "session", token);
         var result = await SendAsync<LogoutResponse>(request, HttpStatusCode.OK, cancellationToken);
         if (!result.SignedOut)
             throw new AuthApiException(InvalidResponse);
     }
 
-    private static HttpRequestMessage CreateSessionRequest(HttpMethod method, string token) => new(method, "session")
+    private static HttpRequestMessage CreateAuthorizedRequest(HttpMethod method, string path, string token) => new(method, path)
     {
         Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) }
     };
@@ -83,23 +76,39 @@ internal sealed class AuthApiClient(HttpClient httpClient)
     private async Task<T> SendAsync<T>(
         HttpRequestMessage request, HttpStatusCode successStatus, CancellationToken cancellationToken) where T : class
     {
+        var result = await SendAsync(request, successStatus, cancellationToken);
+        try
+        {
+            return result.Deserialize<T>(JsonSerializerOptions.Web) ?? throw new AuthApiException(InvalidResponse);
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            throw new AuthApiException(InvalidResponse);
+        }
+    }
+
+    private async Task<JsonElement> SendAsync(
+        HttpRequestMessage request, HttpStatusCode successStatus, CancellationToken cancellationToken)
+    {
         try
         {
             using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (response.StatusCode == successStatus && successStatus == HttpStatusCode.NoContent)
+                return default;
+
             if (response.StatusCode >= HttpStatusCode.InternalServerError)
                 throw new AuthApiException(ServiceUnavailable, response.StatusCode);
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new AuthApiException(RateLimitMessage(response.Headers.RetryAfter), response.StatusCode);
 
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+            var body = await ReadBodyAsync(response, cancellationToken);
             if (body.ValueKind == JsonValueKind.Object)
             {
                 if (response.StatusCode == successStatus &&
-                    body.TryGetProperty("result", out var result) &&
-                    result.Deserialize<T>(JsonSerializerOptions.Web) is { } data)
+                    body.TryGetProperty("result", out var result))
                 {
-                    return data;
+                    return result;
                 }
 
                 if (!response.IsSuccessStatusCode &&
@@ -111,7 +120,8 @@ internal sealed class AuthApiClient(HttpClient httpClient)
                 }
             }
 
-            throw new AuthApiException(InvalidResponse);
+            var status = response.IsSuccessStatusCode ? (HttpStatusCode?)null : response.StatusCode;
+            throw new AuthApiException(InvalidResponse, status);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -121,15 +131,23 @@ internal sealed class AuthApiClient(HttpClient httpClient)
         {
             throw new AuthApiException(ServiceUnavailable);
         }
+    }
+
+    private static async Task<JsonElement> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        }
         catch (Exception exception) when (exception is JsonException or NotSupportedException)
         {
-            throw new AuthApiException(InvalidResponse);
+            return default;
         }
     }
 
-    private static bool IsValidProfile(AccountProfile? account) => account is not null &&
-        !string.IsNullOrWhiteSpace(account.FirstName) && !string.IsNullOrWhiteSpace(account.LastName) &&
-        account.Role is "Administrator" or "Chef" or "Manager";
+    private static bool IsValidProfile(Guid id, string firstName, string lastName, string role) =>
+        id != Guid.Empty && !string.IsNullOrWhiteSpace(firstName) && !string.IsNullOrWhiteSpace(lastName) &&
+        role is AccountRole.Administrator or AccountRole.Chef or AccountRole.Manager;
 
     private static string? ReadErrorMessage(JsonElement error)
     {

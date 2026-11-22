@@ -27,10 +27,10 @@ public partial class LoginWindow : Window
     private async void Retry_Click(object sender, RoutedEventArgs e)
     {
         var session = await _viewModel.RestoreAsync();
-        if (session is not null && IsVisible)
+        if (session is { } restored && IsVisible)
         {
             PasswordInput.Clear();
-            ((App)Application.Current).ShowMain(session);
+            ((App)Application.Current).ShowMain(restored.Token, restored.Session);
         }
     }
 

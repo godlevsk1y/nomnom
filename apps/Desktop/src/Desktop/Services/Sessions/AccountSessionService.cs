@@ -1,12 +1,13 @@
 using System.Net;
-using Desktop.Models.Sessions;
+using AuthService.Contracts.Accounts;
+using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
 
 namespace Desktop.Services.Sessions;
 
 internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenStore tokenStore)
 {
-    public async Task<SignedInSession?> RestoreAsync(CancellationToken cancellationToken)
+    public async Task<(string Token, SessionResponse Session)?> RestoreAsync(CancellationToken cancellationToken)
     {
         var token = tokenStore.Read();
         if (token is null)
@@ -14,8 +15,8 @@ internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenS
 
         try
         {
-            var account = await authApi.GetCurrentAccountAsync(token, cancellationToken);
-            return new SignedInSession(token, account);
+            var session = await authApi.GetCurrentSessionAsync(token, cancellationToken);
+            return (token, session);
         }
         catch (AuthApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -24,9 +25,9 @@ internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenS
         }
     }
 
-    public async Task<SignedInSession> SignInAsync(string login, string password, CancellationToken cancellationToken)
+    public async Task<LoginResponse> SignInAsync(LoginRequest credentials, CancellationToken cancellationToken)
     {
-        var session = await authApi.SignInAsync(login, password, cancellationToken);
+        var session = await authApi.SignInAsync(credentials, cancellationToken);
         try
         {
             tokenStore.Save(session.Token);
@@ -47,6 +48,8 @@ internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenS
             ? string.Empty
             : "На этом устройстве выполнен выход. Завершение сеанса на сервере не подтверждено.";
     }
+
+    public void ClearSavedSession() => tokenStore.Clear();
 
     private async Task<bool> TryRevokeAsync(string token, CancellationToken cancellationToken)
     {

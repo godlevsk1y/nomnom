@@ -1,0 +1,41 @@
+<Window x:Class="Desktop.Views.Accounts.AccountDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:accounts="clr-namespace:Desktop.Views.Accounts"
+        Width="510" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Style="{StaticResource NomNomWindow}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                       Style="{StaticResource PageTitle}" FontSize="26" Margin="0,0,0,12" />
+            <TextBlock x:Name="AccountCaption" TextWrapping="Wrap"
+                       Foreground="{StaticResource MutedForegroundBrush}" />
+
+            <StackPanel IsEnabled="{Binding IsReady}">
+                <accounts:AccountFields x:Name="Fields" />
+
+                <Label x:Name="PasswordLabel" Content="_Пароль" Target="{Binding ElementName=PasswordInput}"
+                       Style="{StaticResource FieldLabel}" Margin="0,12,0,0" />
+                <PasswordBox x:Name="PasswordInput" Style="{StaticResource FormPasswordBox}"
+                             AutomationProperties.LabeledBy="{Binding ElementName=PasswordLabel}" />
+                <Label x:Name="ConfirmationLabel" Content="П_одтверждение пароля"
+                       Target="{Binding ElementName=ConfirmationInput}" Style="{StaticResource FieldLabel}"
+                       Margin="0,12,0,0" />
+                <PasswordBox x:Name="ConfirmationInput" Style="{StaticResource FormPasswordBox}"
+                             AutomationProperties.LabeledBy="{Binding ElementName=ConfirmationLabel}" />
+            </StackPanel>
+
+            <ProgressBar Style="{StaticResource OperationProgress}" />
+            <Border Style="{StaticResource OperationMessage}">
+                <ContentControl Content="{Binding Message}" ContentTemplate="{StaticResource StatusText}" Focusable="False" />
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0"
+                        IsEnabled="{Binding IsReady}">
+                <Button Content="Отмена" IsCancel="True" Style="{StaticResource TextButton}" Margin="0,0,8,0" />
+                <Button x:Name="SubmitButton" IsDefault="True" Click="Submit_Click"
+                        IsEnabled="{Binding CanManage}" Style="{StaticResource FilledButton}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
