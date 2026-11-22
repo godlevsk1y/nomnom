@@ -1,12 +1,15 @@
 using CatalogService.Contracts.Products;
 using CatalogService.Domain.Ids;
+using CatalogService.Domain.ValueObjects;
 using CSharpFunctionalExtensions;
+using FluentValidation;
 using Godleback.Shared.Core.Abstractions;
+using Godleback.Shared.Core.Extensions;
 using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Core.Features.Products.Commands.UpdateProduct;
 
-public sealed class UpdateProductHandler(IProductsRepository products)
+public sealed class UpdateProductHandler(IProductsRepository products, IValidator<UpdateProductCommand> validator)
     : ICommandHandler<UpdateProductCommand, ProductDto>
 {
     public async Task<Result<ProductDto, Error>> Handle(
@@ -18,15 +21,20 @@ public sealed class UpdateProductHandler(IProductsRepository products)
             return ProductErrors.NotFound();
         }
 
-        var input = ProductInput.Validate(command.Request);
-        if (input.IsFailure)
+        var validationResult = await validator.ValidateAsync(command, cancellationToken);
+        if (!validationResult.IsValid)
         {
-            return input.Error;
+            return validationResult.ToError();
         }
+
+        var request = command.Request;
+        var name = ProductName.Create(request.Name).Value;
+        var nutrients = ProductNutrients.Create(
+            request.Protein!.Value, request.Fat!.Value, request.Carbohydrates!.Value).Value;
 
         return await products.ChangeActiveAsync<ProductDto>(id.Value, (product, _) =>
         {
-            product.Edit(input.Value.Name, input.Value.Nutrients);
+            product.Edit(name, nutrients);
             return Task.FromResult<Result<ProductDto, Error>>(product.ToDto());
         }, cancellationToken);
     }

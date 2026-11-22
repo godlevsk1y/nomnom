@@ -1,24 +1,32 @@
 using CatalogService.Contracts.Products;
 using CatalogService.Domain.Models;
+using CatalogService.Domain.ValueObjects;
 using CSharpFunctionalExtensions;
+using FluentValidation;
 using Godleback.Shared.Core.Abstractions;
+using Godleback.Shared.Core.Extensions;
 using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Core.Features.Products.Commands.CreateProduct;
 
-public sealed class CreateProductHandler(IProductsRepository products)
+public sealed class CreateProductHandler(IProductsRepository products, IValidator<CreateProductCommand> validator)
     : ICommandHandler<CreateProductCommand, ProductDto>
 {
     public async Task<Result<ProductDto, Error>> Handle(
         CreateProductCommand command, CancellationToken cancellationToken)
     {
-        var input = ProductInput.Validate(command.Request);
-        if (input.IsFailure)
+        var validationResult = await validator.ValidateAsync(command, cancellationToken);
+        if (!validationResult.IsValid)
         {
-            return input.Error;
+            return validationResult.ToError();
         }
 
-        var product = Product.Create(input.Value.Name, input.Value.Nutrients);
+        var request = command.Request;
+        var name = ProductName.Create(request.Name).Value;
+        var nutrients = ProductNutrients.Create(
+            request.Protein!.Value, request.Fat!.Value, request.Carbohydrates!.Value).Value;
+
+        var product = Product.Create(name, nutrients);
         var saved = await products.AddAsync(product, cancellationToken);
         return saved.IsFailure ? saved.Error : product.ToDto();
     }
