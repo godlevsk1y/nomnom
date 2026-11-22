@@ -34,7 +34,5 @@ internal sealed class IngredientConfiguration : IEntityTypeConfiguration<Ingredi
             .WithMany()
             .HasForeignKey(ingredient => ingredient.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        ImmutableEntityMaterialization.Configure(builder);
     }
 }

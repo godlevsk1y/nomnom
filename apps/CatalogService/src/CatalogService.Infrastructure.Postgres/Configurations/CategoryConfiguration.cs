@@ -23,7 +23,5 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
             name.Property(value => value.Value)
                 .HasColumnName("name")
                 .HasMaxLength(CatalogName.MaxLength));
-
-        ImmutableEntityMaterialization.Configure(builder);
     }
 }
