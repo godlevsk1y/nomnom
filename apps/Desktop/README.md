@@ -1,7 +1,7 @@
 # Desktop
 
-Desktop is the NomNom WPF client for Windows. It supports registration, sign-in, session restoration, sign-out, and Account administration.
-Account operations use AuthService through nginx.
+Desktop is the NomNom WPF client for Windows. It supports registration, sign-in, session restoration, sign-out, Account administration, and product browsing.
+It connects to AuthService and CatalogService through nginx.
 
 The project uses Microsoft's .NET SDK with `net10.0-windows`, `UseWPF` enabled, and `WinExe` output.
 
@@ -21,7 +21,7 @@ dotnet build apps/Desktop/Desktop.slnx --no-restore
 
 ## Launch
 
-Run this command from the repository root on Windows after building. The client sends account requests to `http://localhost/api/auth/`.
+Run this command from the repository root on Windows after building. The client sends account requests to `http://localhost/api/auth/` and catalog requests to `http://localhost/api/catalog/`.
 
 ```powershell
 dotnet run --project apps/Desktop/src/Desktop/Desktop.csproj --no-build --no-restore
@@ -31,6 +31,7 @@ On first launch, `NomNom` shows the sign-in window. Registration opens its own w
 The main window displays the signed-in User's first name, last name, and current role, along with a sign-out button.
 Administrators can open «Пользователи» to browse active Accounts, search by first or last name, and filter by role.
 Selecting an Account opens its details in the same tab. The tab supports creation, editing, password replacement, and deletion.
+Managers and Administrators can open «Продукты» to search by product name and view the selected product's protein, fat, and carbohydrates per 100 g.
 
 The client protects the token with DPAPI for the current Windows user and stores it in `%LOCALAPPDATA%\NomNom\session.bin`.
 At startup it validates the token with AuthService before opening the main window. If the service is unavailable, the sign-in window offers to retry validation.
@@ -44,9 +45,11 @@ The `src/Desktop/` project follows Model–View–ViewModel (MVVM):
 
 - `Views/Authentication/` and `Views/Main/` contain the sign-in and registration windows and the main window, respectively. Each XAML file sits next to its code-behind.
 - `Views/Accounts/` contains the Users tab and its Account forms. `ViewModels/Accounts/` manages their state and actions.
+- `Views/Products/` and `ViewModels/Products/` contain the Products tab.
 - `ViewModels/Authentication/` and `ViewModels/Main/` contain form state and user actions. `ViewModels/Common/` contains the shared operation state.
 - `Contracts/AuthService/Accounts/` and `Contracts/AuthService/Sessions/` contain exact local copies of the DTO source files from `AuthService.Contracts`. These files compile into Desktop and do not require a project reference to AuthService.
 - `Models/Accounts/AccountRole.cs` provides the role codes and labels used by the client.
 - `Services/Authentication/` contains the AuthService HTTP client. `Services/Sessions/` handles session restoration, sign-out, and Windows token storage.
+- `Services/Catalog/` sends catalog requests with the current session. `Services/Http/` handles the shared API response format.
 
 `tests/` reserves the agreed directory layout and contains no test projects or tests.

@@ -13,22 +13,15 @@ namespace Desktop;
 
 public partial class App : Application
 {
-    private readonly HttpClient _httpClient = new(new HttpClientHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false
-    })
-    {
-        BaseAddress = new Uri("http://localhost/api/auth/"),
-        Timeout = TimeSpan.FromSeconds(10)
-    };
+    private readonly HttpClient _authHttpClient = CreateHttpClient("http://localhost/api/auth/");
+    private readonly HttpClient _catalogHttpClient = CreateHttpClient("http://localhost/api/catalog/");
 
     private readonly AuthApiClient _authApi;
     private readonly AccountSessionService _sessions;
 
     public App()
     {
-        _authApi = new AuthApiClient(_httpClient);
+        _authApi = new AuthApiClient(_authHttpClient);
         _sessions = new AccountSessionService(_authApi, new SessionTokenStore());
     }
 
@@ -57,7 +50,18 @@ public partial class App : Application
         ShowMain(token, session.AccountId, session.FirstName, session.LastName, session.Role);
 
     private void ShowMain(string token, Guid accountId, string firstName, string lastName, string role) =>
-        ShowWindow(new MainWindow(new MainWindowViewModel(_sessions, _authApi, token, accountId, firstName, lastName, role)));
+        ShowWindow(new MainWindow(new MainWindowViewModel(
+            _sessions, _authApi, _catalogHttpClient, token, accountId, firstName, lastName, role)));
+
+    private static HttpClient CreateHttpClient(string baseAddress) => new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    })
+    {
+        BaseAddress = new Uri(baseAddress),
+        Timeout = TimeSpan.FromSeconds(10)
+    };
 
     private void ShowWindow(Window window)
     {
@@ -70,7 +74,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _httpClient.Dispose();
+        _authHttpClient.Dispose();
+        _catalogHttpClient.Dispose();
         base.OnExit(e);
     }
 }

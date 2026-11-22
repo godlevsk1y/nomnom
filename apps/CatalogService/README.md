@@ -7,12 +7,13 @@ Writes use EF Core, and reads use Dapper.
 
 Send an AuthService session token in the `Authorization: Bearer` header.
 CatalogService checks the current session and role through the published `AuthService.Contracts` package.
+A valid Chef session receives HTTP 403 on Product API requests.
 
 | Request | Allowed roles | Success |
 | --- | --- | --- |
 | `POST /products` | Administrator, Manager | 201 with the product and a `Location` header |
-| `GET /products/{id}` | Administrator, Manager, Chef | 200 with the product |
-| `GET /products?search={text}` | Administrator, Manager, Chef | 200 with a list of active products |
+| `GET /products/{id}` | Administrator, Manager | 200 with the product |
+| `GET /products?search={text}` | Administrator, Manager | 200 with a list of active products |
 | `PUT /products/{id}` | Administrator, Manager | 200 with the saved product |
 | `DELETE /products/{id}` | Administrator, Manager | 200 with a deletion acknowledgement |
 

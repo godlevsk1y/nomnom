@@ -12,7 +12,7 @@ public sealed class ListProductsTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Chef_gets_active_products_in_case_insensitive_name_order()
+    public async Task Manager_gets_sorted_active_products_and_Chef_cannot_read_the_list()
     {
         await SeedAsync(factory, "Чёрный рис");
         var deleted = await SeedAsync(factory, "Бурый рис");
@@ -20,13 +20,16 @@ public sealed class ListProductsTests(CatalogServiceTestWebFactory factory)
         await SeedAsync(factory, "Абрикос");
         using var deletion = await _client.DeleteAsync($"{ProductsUrl}/{deleted.Id}", Cancellation);
         deletion.StatusCode.Should().Be(HttpStatusCode.OK);
-        factory.AuthService.Role = "Chef";
 
         using var response = await _client.GetAsync(ProductsUrl, Cancellation);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var products = await ReadAsync<ProductDto[]>(response);
         products.Select(product => product.Name).Should().Equal("Абрикос", "гречка", "Чёрный рис");
+
+        factory.AuthService.Role = "Chef";
+        using var forbidden = await _client.GetAsync(ProductsUrl, Cancellation);
+        await AssertErrorAsync(forbidden, HttpStatusCode.Forbidden, "access.forbidden");
     }
 
     [Fact]

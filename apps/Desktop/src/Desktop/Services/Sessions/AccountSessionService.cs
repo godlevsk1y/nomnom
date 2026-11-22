@@ -1,7 +1,8 @@
-using System.Net;
+﻿using System.Net;
 using AuthService.Contracts.Accounts;
 using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
+using Desktop.Services.Http;
 
 namespace Desktop.Services.Sessions;
 
@@ -18,7 +19,7 @@ internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenS
             var session = await authApi.GetCurrentSessionAsync(token, cancellationToken);
             return (token, session);
         }
-        catch (AuthApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
         {
             tokenStore.Clear();
             throw;
@@ -58,7 +59,7 @@ internal sealed class AccountSessionService(AuthApiClient authApi, SessionTokenS
             await authApi.SignOutAsync(token, cancellationToken);
             return true;
         }
-        catch (AuthApiException)
+        catch (ApiException)
         {
             return false;
         }

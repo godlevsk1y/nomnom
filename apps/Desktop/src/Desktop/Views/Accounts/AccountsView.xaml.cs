@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using AuthService.Contracts.Accounts;
 using Desktop.ViewModels.Accounts;
+using Desktop.Views.Common;
 
 namespace Desktop.Views.Accounts;
 
@@ -17,20 +18,8 @@ public partial class AccountsView : UserControl
         DataContext = viewModel;
     }
 
-    private void Layout_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var sideBySide = e.NewSize.Width >= 680;
-        ListColumn.Width = sideBySide ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
-        DetailsColumn.Width = sideBySide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        if (sideBySide)
-            DetailsRow.Height = new GridLength(0);
-        else
-            DetailsRow.ClearValue(RowDefinition.HeightProperty);
-
-        Grid.SetColumn(DetailsPanel, sideBySide ? 1 : 0);
-        Grid.SetRow(DetailsPanel, sideBySide ? 0 : 1);
-        DetailsPanel.Margin = sideBySide ? new Thickness(20, 0, 0, 0) : new Thickness(0, 16, 0, 0);
-    }
+    private void Layout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ListDetailsLayout.Arrange(e.NewSize.Width, ListColumn, DetailsColumn, DetailsRow, DetailsPanel);
 
     private async void AccountList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
