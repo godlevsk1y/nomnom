@@ -69,7 +69,7 @@ public sealed class DeleteProductTests(CatalogServiceTestWebFactory factory)
         var category = await database.Categories.FirstAsync(Cancellation);
         var @base = await database.Bases.FirstAsync(Cancellation);
         var dish = Dish.Create(CatalogName.Create("Рисовая каша").Value,
-            category.Id, @base.Id, Grams.Create(100m).Value);
+            category.Id, @base.Id, Grams.Create(100m).Value, Guid.NewGuid(), factory.Clock.UtcNow.UtcDateTime);
         database.Dishes.Add(dish);
         database.Ingredients.Add(new Ingredient(dish.Id, ProductId.Create(productId).Value, Grams.Create(50m).Value));
         await database.SaveChangesAsync(Cancellation);
