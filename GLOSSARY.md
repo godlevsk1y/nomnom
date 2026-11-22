@@ -15,7 +15,7 @@ An Account's personal data: first name, last name, patronymic, birth date, phone
 
 **Product**:
 A catalog item describing a food in a specific state, used in a dish's ingredient list.
-Dry rice and cooked rice are different products.
+The product name distinguishes states of the same food, such as dry rice and cooked rice.
 
 **Ingredient**:
 A product and its weight in grams in a specific dish.
@@ -45,7 +45,8 @@ A user role with permission to manage dishes and recipes and view products.
 _Avoid_: Cook
 
 **Tag**:
-A label of type Category or Base used to classify dishes.
+A classification label for a dish.
+Category and Base are distinct kinds of tag.
 
 **Category**:
 A tag describing the kind of dish, such as soup.

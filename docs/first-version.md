@@ -93,13 +93,14 @@ The first version does not retain a history of all edits.
 ## Fields
 
 A product requires a name and protein, fat, and carbohydrate values per 100 g of product.
-Each product describes food in a specific state; dry rice and cooked rice are different products.
+Each product describes food in a specific state.
+The product name distinguishes states of the same food, such as dry rice and cooked rice.
 A dish has a name, category, base, yield, photo, and ingredient list.
 The dish catalog includes drinks, sauces, desserts, and preparations such as dough.
 A dish photo is optional.
 Each dish has its own photo; different dishes cannot share a photo file.
-Category and base are two tag types in one shared tag catalog.
-A dish requires exactly one Category tag and exactly one Base tag.
+Category and Base are distinct kinds of tag in the dish tag catalog.
+A dish has separate references to exactly one Category and exactly one Base.
 Category describes the kind of dish, such as soup.
 Meal timing and dietary properties do not define its category.
 Base describes the component that gives a dish its culinary identity, such as meat.
@@ -261,6 +262,10 @@ Catalog calculates these values when a dish is requested, using saved product va
 ### Calculation on request
 
 The backend calculates a dish's nutritional value while processing a request for that dish.
+Catalog reads the ingredient weights, dish yield, and product nutrient values from its database.
+The application calculates the nutritional value from those inputs.
+Catalog stores protein, fat, and carbohydrate values only for products.
+Catalog stores neither calorie content nor calculated dish nutrition.
 Each response uses product values, ingredient weights, and yield that existed together in one consistent catalog state.
 Concurrent changes cannot make one response combine inputs that never existed together.
 The same rule applies after dish creation and changes to product values, ingredient lists, or yield.
@@ -286,6 +291,7 @@ Editing an existing dish's ingredient list preserves the dish and its linked rec
 
 A dish must have at least one ingredient when added or edited.
 Each product can appear at most once in a dish's ingredient list.
+Ingredient order does not change the dish's composition.
 The system saves dish details and the entire ingredient list together when adding or editing a dish.
 If saving fails, the system applies none of those changes.
 
