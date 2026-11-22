@@ -17,14 +17,13 @@ public sealed partial class GetDishDetailsHandler(
     {
         // A single PostgreSQL statement reads the dish and all nutrition inputs from one snapshot.
         const string sql = """
-            SELECT d.id, d.name, d.category_id AS CategoryId, d.base_id AS BaseId, d.yield_grams AS YieldGrams,
-                   d.photo_id AS PhotoId, d.author_id AS AuthorId, d.last_editor_id AS LastEditorId,
-                   d.modified_at AS ModifiedAt,
-                   i.product_id AS ProductId, p.name AS ProductName, i.weight_grams AS WeightGrams,
+            SELECT d.id, d.name, d.category_id, d.base_id, d.yield_grams,
+                   d.photo_id, d.author_id, d.last_editor_id, d.modified_at,
+                   i.product_id, p.name, i.weight_grams,
                    p.protein, p.fat, p.carbohydrates
-            FROM dishes AS d
-            LEFT JOIN ingredients AS i ON i.dish_id = d.id
-            LEFT JOIN products AS p ON p.id = i.product_id
+            FROM dishes d
+            LEFT JOIN ingredients i ON i.dish_id = d.id
+            LEFT JOIN products p ON p.id = i.product_id
             WHERE d.id = @DishId AND d.deleted_at IS NULL
             ORDER BY i.product_id
             """;
@@ -34,7 +33,7 @@ public sealed partial class GetDishDetailsHandler(
             using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken);
             var command = new CommandDefinition(sql, new { query.DishId }, cancellationToken: cancellationToken);
             var rows = (await connection.QueryAsync<DishDto, DishIngredientRow?, (DishDto Dish, DishIngredientRow? Ingredient)>(
-                command, (dish, ingredient) => (dish, ingredient), splitOn: "ProductId")).ToArray();
+                command, (dish, ingredient) => (dish, ingredient), splitOn: "product_id")).ToArray();
             if (rows.Length == 0)
             {
                 return DishErrors.NotFound();
@@ -47,7 +46,7 @@ public sealed partial class GetDishDetailsHandler(
             return new DishDetailsDto(dish.Id, dish.Name, dish.CategoryId, dish.BaseId, dish.YieldGrams, dish.PhotoId,
                 dish.AuthorId, dish.LastEditorId, dish.ModifiedAt,
                 ingredients.Select(ingredient => new IngredientDto(
-                    ingredient.ProductId, ingredient.ProductName, ingredient.WeightGrams)).ToArray(),
+                    ingredient.ProductId, ingredient.Name, ingredient.WeightGrams)).ToArray(),
                 nutrition, nutrition is null ? "Не удалось рассчитать пищевую ценность блюда." : null);
         }
         catch (Exception exception)
@@ -62,5 +61,5 @@ public sealed partial class GetDishDetailsHandler(
     private partial void LogLookupFailed(string exceptionType);
 }
 
-internal sealed record DishIngredientRow(Guid ProductId, string? ProductName, decimal WeightGrams,
+internal sealed record DishIngredientRow(Guid ProductId, string? Name, decimal WeightGrams,
     decimal? Protein, decimal? Fat, decimal? Carbohydrates);

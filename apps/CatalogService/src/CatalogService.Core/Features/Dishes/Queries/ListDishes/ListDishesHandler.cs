@@ -24,8 +24,8 @@ public sealed partial class ListDishesHandler(IDbConnectionFactory connectionFac
             : $"%{search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_")}%";
 
         const string sql = """
-            SELECT id, name, category_id AS CategoryId, base_id AS BaseId, yield_grams AS YieldGrams,
-                   photo_id AS PhotoId, author_id AS AuthorId, last_editor_id AS LastEditorId, modified_at AS ModifiedAt
+            SELECT id, name, category_id, base_id, yield_grams,
+                   photo_id, author_id, last_editor_id, modified_at
             FROM dishes
             WHERE deleted_at IS NULL AND name COLLATE pg_c_utf8 ILIKE @Pattern ESCAPE '!'
               AND (cardinality(@CategoryIds) = 0 OR category_id = ANY(@CategoryIds))
