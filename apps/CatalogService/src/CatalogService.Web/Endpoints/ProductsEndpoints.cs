@@ -16,12 +16,7 @@ internal static class ProductsEndpoints
 {
     internal static void MapProductsEndpoints(this WebApplication app)
     {
-        var products = app.MapGroup("/products").RequireAuthorization()
-            .AddEndpointFilter(async (invocation, next) =>
-            {
-                invocation.HttpContext.Response.Headers.CacheControl = "no-store";
-                return await next(invocation);
-            });
+        var products = app.MapGroup("/products").RequireAuthorization();
         products.MapGet("", ListProductsAsync);
         products.MapGet("/{productId:guid}", GetProductDetailsAsync);
 
