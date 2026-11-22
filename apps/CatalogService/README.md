@@ -11,7 +11,7 @@ CatalogService checks the current session and role through the published `AuthSe
 | Request | Allowed roles | Success |
 | --- | --- | --- |
 | `POST /products` | Administrator, Manager | 201 with the product and a `Location` header |
-| `GET /products/{id}` | Administrator, Manager, Chef | 200 with the product and authorship |
+| `GET /products/{id}` | Administrator, Manager, Chef | 200 with the product |
 | `GET /products?search={text}` | Administrator, Manager, Chef | 200 with a list of active products |
 | `PUT /products/{id}` | Administrator, Manager | 200 with the saved product |
 | `DELETE /products/{id}` | Administrator, Manager | 200 with a deletion acknowledgement |
@@ -19,17 +19,11 @@ CatalogService checks the current session and role through the published `AuthSe
 Create and update require `name`, `protein`, `fat`, and `carbohydrates`.
 Nutrients use grams per 100 g of product.
 The list matches a literal, case-insensitive name fragment after trimming the search text.
-The list sorts by name without regard to case, with older products first when names tie.
-
-Details show the current author and last editor names from AuthService.
-Each association reports `Active`, `Deleted`, or `Unavailable`.
-CatalogService records a cleanup task when a detail request confirms that a stored Account no longer exists.
-The background worker clears these references while preserving product timestamps.
-An AuthService outage leaves authorship unavailable and preserves references.
+The list sorts by name without regard to case.
 
 Deletion returns 409 while any retained ingredient references the product.
 Future dish writes must lock each referenced product row and check product availability within the same transaction.
-The maintenance worker purges eligible products 336 hours or more after it first observes the committed deletion.
+Products marked for deletion stay in PostgreSQL and are hidden from the API.
 
 ## Build
 
@@ -100,9 +94,7 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The bundle applies the catalog schema and Product lifecycle migrations.
-Existing products keep their values. Earlier authors and timestamps remain unknown.
-Subsequent edits record the editor and modification time.
+The bundle applies the catalog schema and adds soft deletion for products.
 
 To execute the bundle again against the existing database:
 

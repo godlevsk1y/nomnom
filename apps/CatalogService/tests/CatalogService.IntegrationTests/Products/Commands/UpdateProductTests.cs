@@ -13,30 +13,20 @@ public sealed class UpdateProductTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Administrator_replaces_all_values_and_keeps_the_original_author()
+    public async Task Administrator_replaces_all_editable_values()
     {
-        var authorId = factory.AuthService.AccountId;
-        factory.AuthService.AccountNames[authorId] = CatalogAccountDto.Active("Первый Автор");
         var product = await SeedAsync(factory, "Рис сухой");
-        var editorId = Guid.NewGuid();
-        factory.AuthService.AccountId = editorId;
         factory.AuthService.Role = "Administrator";
-        factory.AuthService.AccountNames[editorId] = CatalogAccountDto.Active("Второй Редактор");
-        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
         var url = $"{ProductsUrl}/{product.Id}";
 
         using var update = await _client.PutAsJsonAsync(url,
-            new { Name = "Рис варёный", Protein = 2.6m, Fat = 0.4m, Carbohydrates = 28.2m, AuthorId = editorId },
+            new SaveProductRequest("Рис варёный", 2.6m, 0.4m, 28.2m),
             Cancellation);
 
         update.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadAsync<ProductDto>(update)).Should().Be(new ProductDto(product.Id, "Рис варёный", 2.6m, 0.4m, 28.2m));
         using var response = await _client.GetAsync(url, Cancellation);
-        var details = await ReadAsync<ProductDetailsDto>(response);
-        details.Author.DisplayName.Should().Be("Первый Автор");
-        details.LastEditor.DisplayName.Should().Be("Второй Редактор");
-        details.LastModifiedAt.Should().Be(factory.Clock.UtcNow.UtcDateTime);
-        details.CreatedAt.Should().Be(factory.Clock.UtcNow.AddMinutes(-1).UtcDateTime);
+        (await ReadAsync<ProductDto>(response)).Should().Be(new ProductDto(product.Id, "Рис варёный", 2.6m, 0.4m, 28.2m));
     }
 
     [Fact]

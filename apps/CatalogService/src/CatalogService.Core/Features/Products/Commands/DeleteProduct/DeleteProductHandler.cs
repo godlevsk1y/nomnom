@@ -20,10 +20,13 @@ public sealed class DeleteProductHandler(IProductsRepository products, TimeProvi
 
         return await products.ChangeActiveAsync<DeleteProductResponse>(id.Value, async (product, token) =>
         {
-            var hasIngredients = await products.HasIngredientsAsync(product.Id, token);
-            return product.TrySoftDelete(hasIngredients, clock.GetUtcNow().UtcDateTime)
-                ? new DeleteProductResponse(command.ProductId, true)
-                : ProductErrors.InUse();
+            if (await products.HasIngredientsAsync(product.Id, token))
+            {
+                return ProductErrors.InUse();
+            }
+
+            product.SoftDelete(clock.GetUtcNow().UtcDateTime);
+            return new DeleteProductResponse(command.ProductId, true);
         }, cancellationToken);
     }
 }

@@ -27,7 +27,7 @@ public sealed partial class ListProductsHandler(IDbConnectionFactory connectionF
             SELECT id, name, protein, fat, carbohydrates
             FROM products
             WHERE deleted_at IS NULL AND name COLLATE pg_c_utf8 ILIKE @Pattern ESCAPE '!'
-            ORDER BY lower(name COLLATE pg_c_utf8), created_at NULLS FIRST, id
+            ORDER BY catalog_product_name_key(name) COLLATE "C"
             """;
 
         try

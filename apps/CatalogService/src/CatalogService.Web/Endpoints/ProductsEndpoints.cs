@@ -4,7 +4,6 @@ using CatalogService.Core.Features.Products.Commands.DeleteProduct;
 using CatalogService.Core.Features.Products.Commands.UpdateProduct;
 using CatalogService.Core.Features.Products.Queries.GetProductDetails;
 using CatalogService.Core.Features.Products.Queries.ListProducts;
-using CatalogService.Web.Authentication;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Core.Abstractions;
 using Godleback.Shared.Framework.Results;
@@ -23,18 +22,20 @@ internal static class ProductsEndpoints
                 invocation.HttpContext.Response.Headers.CacheControl = "no-store";
                 return await next(invocation);
             });
-        products.MapPost("", CreateProductAsync).RequireAuthorization(CatalogAccess.ManageProducts);
         products.MapGet("", ListProductsAsync);
         products.MapGet("/{productId:guid}", GetProductDetailsAsync);
-        products.MapPut("/{productId:guid}", UpdateProductAsync).RequireAuthorization(CatalogAccess.ManageProducts);
-        products.MapDelete("/{productId:guid}", DeleteProductAsync).RequireAuthorization(CatalogAccess.ManageProducts);
+
+        var writes = products.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Administrator", "Manager"));
+        writes.MapPost("", CreateProductAsync);
+        writes.MapPut("/{productId:guid}", UpdateProductAsync);
+        writes.MapDelete("/{productId:guid}", DeleteProductAsync);
     }
 
     private static async Task<IResult> CreateProductAsync(
         SaveProductRequest request, ICommandHandler<CreateProductCommand, ProductDto> handler,
-        HttpContext context, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        var command = new CreateProductCommand(request, CatalogAccess.GetAccountId(context));
+        var command = new CreateProductCommand(request);
         var result = await handler.Handle(command, cancellationToken);
         return result.IsFailure
             ? EndpointResults.Error(result.Error)
@@ -43,9 +44,9 @@ internal static class ProductsEndpoints
 
     private static async Task<IResult> UpdateProductAsync(
         Guid productId, SaveProductRequest request, ICommandHandler<UpdateProductCommand, ProductDto> handler,
-        HttpContext context, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        var command = new UpdateProductCommand(productId, request, CatalogAccess.GetAccountId(context));
+        var command = new UpdateProductCommand(productId, request);
         var result = await handler.Handle(command, cancellationToken);
         return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
     }
@@ -67,7 +68,7 @@ internal static class ProductsEndpoints
     }
 
     private static async Task<IResult> GetProductDetailsAsync(
-        Guid productId, IQueryHandler<GetProductDetailsQuery, Result<ProductDetailsDto, Error>> handler,
+        Guid productId, IQueryHandler<GetProductDetailsQuery, Result<ProductDto, Error>> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.Handle(new GetProductDetailsQuery(productId), cancellationToken);

@@ -1,9 +1,4 @@
 using AuthService.Contracts.Authentication;
-using AuthService.Contracts.Communication.Http;
-using CatalogService.Core.Accounts;
-using CatalogService.Web.Authentication;
-using CatalogService.Web.BackgroundServices;
-using Microsoft.Extensions.Options;
 using CatalogService.Core;
 using CatalogService.Infrastructure.Postgres;
 using CatalogService.Web.Logging;
@@ -27,20 +22,9 @@ public static class DependencyInjectionExtensions
         services.AddSerilogLogging(configuration);
 
         services.AddAuthServiceAuthentication(configuration);
-        services.AddAuthorizationBuilder().AddPolicy(CatalogAccess.ManageProducts,
-            policy => policy.RequireRole("Administrator", "Manager"));
-
-        services.AddHttpContextAccessor();
-        services.AddHttpClient<ICatalogAccountLookup, AuthServiceAccountLookup>((provider, client) =>
-        {
-            var options = provider.GetRequiredService<IOptions<AuthServiceOptions>>().Value;
-            client.BaseAddress = new Uri(options.BaseAddress.AbsoluteUri.TrimEnd('/') + "/");
-            client.Timeout = options.Timeout;
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi();
-        services.AddHostedService<ProductMaintenanceWorker>();
         services.AddHealthCheckEndpoints(configuration);
 
         services.Configure<RouteOptions>(options =>

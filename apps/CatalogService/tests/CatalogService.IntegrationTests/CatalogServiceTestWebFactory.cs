@@ -1,4 +1,3 @@
-using CatalogService.Core.Accounts;
 using System.Net.Http.Headers;
 using AuthService.Contracts.Communication;
 using CatalogService.Infrastructure.Postgres;
@@ -26,28 +25,10 @@ public sealed class CatalogServiceTestWebFactory : WebApplicationFactory<Program
 
     public sealed class TestClock : TimeProvider
     {
-        private readonly TaskCompletionSource<Action> _maintenanceTick = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
         public DateTimeOffset UtcNow { get; set; } = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
 
         public override DateTimeOffset GetUtcNow() => UtcNow;
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            if (period != TimeSpan.FromHours(1))
-            {
-                return base.CreateTimer(callback, state, dueTime, period);
-            }
-
-            _maintenanceTick.TrySetResult(() => callback(state));
-            return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        }
-
-        public async Task TickMaintenanceAsync(CancellationToken cancellationToken)
-        {
-            var tick = await _maintenanceTick.Task.WaitAsync(cancellationToken);
-            tick();
-        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -66,8 +47,6 @@ public sealed class CatalogServiceTestWebFactory : WebApplicationFactory<Program
             services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
             services.RemoveAll<IAuthServiceCommunication>();
             services.AddSingleton<IAuthServiceCommunication>(AuthService);
-            services.AddHttpClient(nameof(ICatalogAccountLookup))
-                .ConfigurePrimaryHttpMessageHandler(AuthService.CreateAccountNameHandler);
         });
     }
 

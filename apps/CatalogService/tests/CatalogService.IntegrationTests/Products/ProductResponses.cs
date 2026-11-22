@@ -20,8 +20,7 @@ internal static class ProductResponses
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogServiceDbContext>();
-        var product = Product.Create(ProductName.Create(name).Value, ProductNutrients.Create(7.1m, 0.7m, 78.2m).Value,
-            factory.AuthService.AccountId, factory.Clock.UtcNow.UtcDateTime);
+        var product = Product.Create(ProductName.Create(name).Value, ProductNutrients.Create(7.1m, 0.7m, 78.2m).Value);
         db.Products.Add(product);
         await db.SaveChangesAsync(Cancellation);
         return new ProductDto(product.Id.Value, name, 7.1m, 0.7m, 78.2m);

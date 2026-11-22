@@ -3,4 +3,4 @@ using Godleback.Shared.Core.Abstractions;
 
 namespace CatalogService.Core.Features.Products.Commands.CreateProduct;
 
-public sealed record CreateProductCommand(SaveProductRequest Request, Guid AccountId) : ICommand;
+public sealed record CreateProductCommand(SaveProductRequest Request) : ICommand;

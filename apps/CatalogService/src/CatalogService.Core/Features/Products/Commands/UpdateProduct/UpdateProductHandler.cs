@@ -6,7 +6,7 @@ using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Core.Features.Products.Commands.UpdateProduct;
 
-public sealed class UpdateProductHandler(IProductsRepository products, TimeProvider clock)
+public sealed class UpdateProductHandler(IProductsRepository products)
     : ICommandHandler<UpdateProductCommand, ProductDto>
 {
     public async Task<Result<ProductDto, Error>> Handle(
@@ -26,7 +26,7 @@ public sealed class UpdateProductHandler(IProductsRepository products, TimeProvi
 
         return await products.ChangeActiveAsync<ProductDto>(id.Value, (product, _) =>
         {
-            product.Edit(input.Value.Name, input.Value.Nutrients, command.AccountId, clock.GetUtcNow().UtcDateTime);
+            product.Edit(input.Value.Name, input.Value.Nutrients);
             return Task.FromResult<Result<ProductDto, Error>>(product.ToDto());
         }, cancellationToken);
     }

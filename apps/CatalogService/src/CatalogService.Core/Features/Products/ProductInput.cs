@@ -9,6 +9,12 @@ internal sealed record ProductInput(ProductName Name, ProductNutrients Nutrients
 {
     public static Result<ProductInput, Error> Validate(SaveProductRequest request)
     {
+        if (request.Name?.Contains('\0') is true)
+        {
+            return Error.Validation(new ErrorMessage("catalog.name.invalid",
+                "Укажите название длиной от 1 до 200 символов в одной строке."));
+        }
+
         var name = ProductName.Create(request.Name);
         if (name.IsFailure)
         {

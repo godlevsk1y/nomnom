@@ -3,4 +3,4 @@ using Godleback.Shared.Core.Abstractions;
 
 namespace CatalogService.Core.Features.Products.Commands.UpdateProduct;
 
-public sealed record UpdateProductCommand(Guid ProductId, SaveProductRequest Request, Guid AccountId) : ICommand;
+public sealed record UpdateProductCommand(Guid ProductId, SaveProductRequest Request) : ICommand;
