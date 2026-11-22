@@ -4,7 +4,7 @@ using CatalogService.Domain.ValueObjects;
 using FluentAssertions;
 using Xunit;
 
-namespace CatalogService.Domain.Tests;
+namespace CatalogService.UnitTests.ValueObjects;
 
 public class IngredientListTests
 {
