@@ -182,6 +182,14 @@ They exercise the production typed adapter against AuthService for successful re
 Typed session tests also check timeout classification, caller cancellation, malformed responses, and simulated transport failures.
 They do not verify Desktop, deployment orchestration, or real network failures in the typed adapter.
 
+## Publish the contracts package
+
+GitHub Actions publishes `AuthService.Contracts` to the private GitHub Packages feed for this repository.
+Set `Version` in `AuthService.Contracts.csproj` before release.
+Push a tag named `authservice-contracts/v<version>` for that commit.
+The [release workflow](../../.github/workflows/publish-auth-service-contracts.yml) checks the tag against the project version before publishing.
+FileService pins the version it consumes in `Directory.Packages.props`.
+
 ## Build
 
 Configure [GitHub Packages credentials](../../docs/local-development.md#nuget-packages), then build from the repository root.

@@ -1,7 +1,4 @@
 <Solution>
-  <Folder Name="/dependencies/">
-    <Project Path="../AuthService/src/AuthService.Contracts/AuthService.Contracts.csproj" />
-  </Folder>
   <Folder Name="/src/">
     <Project Path="src/FileService.Domain/FileService.Domain.csproj" />
     <Project Path="src/FileService.Core/FileService.Core.csproj" />
