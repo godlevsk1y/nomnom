@@ -5,8 +5,10 @@ namespace CatalogService.Domain.Models;
 
 public sealed class Category
 {
-    public CategoryId Id { get; }
-    public CatalogName Name { get; }
+    public CategoryId Id { get; } = null!;
+    public CatalogName Name { get; } = null!;
+
+    private Category() { }
 
     private Category(CategoryId id, CatalogName name)
     {

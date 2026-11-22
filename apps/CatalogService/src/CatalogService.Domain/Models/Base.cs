@@ -5,8 +5,10 @@ namespace CatalogService.Domain.Models;
 
 public sealed class Base
 {
-    public BaseId Id { get; }
-    public CatalogName Name { get; }
+    public BaseId Id { get; } = null!;
+    public CatalogName Name { get; } = null!;
+
+    private Base() { }
 
     private Base(BaseId id, CatalogName name)
     {
