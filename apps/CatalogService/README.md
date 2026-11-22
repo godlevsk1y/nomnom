@@ -1,7 +1,7 @@
 # CatalogService
 
-CatalogService owns the Product API and its PostgreSQL data.
-Product writes use EF Core, and reads use Dapper.
+CatalogService owns the Product and Dish APIs and their PostgreSQL data.
+Writes use EF Core, and reads use Dapper.
 
 ## Product API
 
@@ -22,8 +22,32 @@ The list matches a literal, case-insensitive name fragment after trimming the se
 The list sorts by name without regard to case.
 
 Deletion returns 409 while any retained ingredient references the product.
-Future dish writes must lock each referenced product row and check product availability within the same transaction.
+Dish writes lock each referenced product row and check product availability within the same transaction.
 Products marked for deletion stay in PostgreSQL and are hidden from the API.
+
+## Dish API
+
+Dish requests use the same bearer token as product requests.
+
+| Request | Allowed roles | Success |
+| --- | --- | --- |
+| `POST /dishes` | Administrator, Chef | 201 with the dish summary and a `Location` header |
+| `GET /dishes/{id}` | Administrator, Manager, Chef | 200 with the dish, ingredients, and current nutrition |
+| `GET /dishes` | Administrator, Manager, Chef | 200 with a list of active dishes |
+| `GET /dishes/tags` | Administrator, Manager, Chef | 200 with predefined categories and bases |
+| `PUT /dishes/{id}` | Administrator, Chef | 200 with the saved dish summary |
+| `DELETE /dishes/{id}` | Administrator, Chef | 200 with a deletion acknowledgement |
+
+The list accepts a literal name fragment in `search` and repeated `categoryIds` parameters.
+If the request omits `categoryIds`, the list includes all categories.
+
+Create and update save `name`, `categoryId`, `baseId`, `yieldGrams`, `photoId`, and the complete `ingredients` list.
+Each ingredient contains `productId` and `weightGrams`.
+An update keeps the current photo when `photoId` is null or omitted.
+To replace the photo, send the new ID. To clear it, send `removePhoto: true` without an ID.
+The client uses `photoId` to load the photo.
+
+Deletion sets `DeletedAt`. Later reads and writes treat the dish as missing.
 
 ## Build
 
@@ -94,7 +118,7 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The bundle applies the catalog schema and adds soft deletion for products.
+The bundle applies the catalog schema, including soft deletion for products and dishes.
 
 To execute the bundle again against the existing database:
 

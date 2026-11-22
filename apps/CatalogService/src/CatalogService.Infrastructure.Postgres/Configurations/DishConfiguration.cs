@@ -8,6 +8,8 @@ namespace CatalogService.Infrastructure.Postgres.Configurations;
 
 internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
 {
+    internal const string PhotoUniqueIndex = "uq_dishes_photo_id";
+
     public void Configure(EntityTypeBuilder<Dish> builder)
     {
         builder.ToTable("dishes");
@@ -18,6 +20,12 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
             .HasConversion(id => id.Value, value => DishId.Create(value).Value)
             .HasColumnName("id")
             .ValueGeneratedNever();
+
+        builder.Property<long>("CreationOrder").HasColumnName("creation_order").UseIdentityAlwaysColumn();
+        builder.Property(dish => dish.AuthorId).HasColumnName("author_id");
+        builder.Property(dish => dish.LastEditorId).HasColumnName("last_editor_id");
+        builder.Property(dish => dish.ModifiedAt).HasColumnName("modified_at");
+        builder.Property(dish => dish.DeletedAt).HasColumnName("deleted_at");
 
         builder.ComplexProperty(dish => dish.Name, name =>
             name.Property(value => value.Value)
@@ -52,6 +60,6 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
 
         builder.HasIndex(dish => dish.PhotoId)
             .IsUnique()
-            .HasDatabaseName("uq_dishes_photo_id");
+            .HasDatabaseName(PhotoUniqueIndex);
     }
 }

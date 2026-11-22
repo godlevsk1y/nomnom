@@ -54,6 +54,7 @@ public static class AppExtensions
         app.UseAuthorization();
 
         app.MapProductsEndpoints();
+        app.MapDishesEndpoints();
 
         if (!app.Environment.IsProduction())
         {
