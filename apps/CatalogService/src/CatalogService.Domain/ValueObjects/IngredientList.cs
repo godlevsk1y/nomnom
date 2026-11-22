@@ -10,6 +10,7 @@ public sealed class IngredientList
 {
     public DishId DishId { get; }
     public IReadOnlyDictionary<ProductId, Ingredient> ByProduct { get; }
+    public IEnumerable<Ingredient> Ingredients => ByProduct.Values;
 
     private IngredientList(DishId dishId, Dictionary<ProductId, Ingredient> ingredients)
     {
