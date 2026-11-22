@@ -35,7 +35,7 @@ The owner permits Framework in Contracts; Desktop integration remains deferred.
 - Catalog and Photos validate every protected request through a synchronous HTTP call to Accounts, without caching access decisions between requests.
 - Accounts confirms the Account identity, session validity, and current role; each executing service enforces its own operation permissions.
 - An Accounts outage temporarily prevents protected operations without ending the client's session.
-- Desktop persists the token using Windows DPAPI for the current operating-system user or macOS Keychain.
+- Desktop persists the token using Windows DPAPI for the current Windows user.
 
 ## Access validation
 
@@ -51,10 +51,7 @@ This implements the [immediate access revocation decision](adr/0004-immediate-ac
 
 ## Desktop token storage
 
-Windows stores DPAPI-encrypted token bytes in a per-user application file using `DataProtectionScope.CurrentUser`.
-macOS stores the token in Keychain.
-Desktop accesses both implementations through one token-storage interface.
-Selecting the macOS Keychain mode requires verifying LibreWPF packaging and application identity during implementation.
+Desktop stores DPAPI-encrypted token bytes in a per-user application file using `DataProtectionScope.CurrentUser`.
 
 After restarting, Desktop retrieves the token and validates the session with Accounts before opening the catalog.
 Network failure preserves the saved token and allows retrying validation.
@@ -212,6 +209,5 @@ The [server-side session decision](adr/0016-server-side-authentication-sessions.
 Microsoft recommends the `PasswordHasher` class for password storage in new applications.
 See [Hash passwords in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/consumer-apis/password-hashing?view=aspnetcore-10.0).
 Microsoft documents [DPAPI persistence](https://learn.microsoft.com/en-us/dotnet/standard/security/how-to-use-data-protection) and [per-instance rate-limit counters](https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0).
-Apple documents [Keychain persistence](https://developer.apple.com/documentation/security/using-the-keychain-to-manage-user-secrets) and [macOS Keychain modes and application identity](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains).
 [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) describes random opaque tokens and one-way server-side token storage.
 [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html) defines the Bearer HTTP authorization scheme and its transport protection.

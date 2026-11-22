@@ -12,7 +12,7 @@ All three services currently have empty DbContexts without migration classes, as
 - Install Docker Engine with Docker Compose v2 or later, or Docker Desktop.
 - Start the Docker daemon.
 - Install Python 3.9 or later to run acceptance checks.
-- For Desktop builds on macOS, install a C compiler through Xcode Command Line Tools.
+- Use Windows to build and run Desktop.
 
 Run all commands from the repository root.
 
@@ -27,8 +27,6 @@ python3 --version
 `Directory.Build.props` supplies `net10.0`, nullable reference types, implicit usings, and warnings as errors.
 Application projects can override these defaults, including Desktop's `net10.0-windows` target.
 `Directory.Packages.props` centralizes EF Core and PostgreSQL provider versions.
-It enables package version overrides for the `LibreWPF.Sdk/0.1.0-preview.69` Desktop project.
-SDK-injected versions remain controlled by that SDK pin.
 
 ## NuGet packages
 
@@ -133,7 +131,7 @@ Verify the push-to-`main` trigger after the owner manually merges an approved PR
 The [foundation conventions](development-foundation.md) define the five backend projects and their permitted references.
 AuthService retains Accounts responsibilities; FileService retains Photos responsibilities.
 Desktop runs separately from Compose and follows MVVM.
-See [standalone Desktop startup](../apps/Desktop/README.md) for prerequisites, build commands, and macOS and Windows launch instructions.
+See [standalone Desktop startup](../apps/Desktop/README.md) for Windows prerequisites, build commands, and launch instructions.
 Desktop requires none of the backend setup below.
 
 ## Initial setup
