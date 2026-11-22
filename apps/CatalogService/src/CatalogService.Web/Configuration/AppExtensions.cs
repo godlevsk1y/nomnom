@@ -1,3 +1,4 @@
+using CatalogService.Web.Endpoints;
 using System.Diagnostics;
 using Godleback.Shared.Framework.Middlewares;
 using Microsoft.AspNetCore.Diagnostics;
@@ -48,6 +49,11 @@ public static class AppExtensions
             };
         });
         app.UseExceptionMiddleware();
+        app.UseRequestErrors();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapProductsEndpoints();
 
         if (!app.Environment.IsProduction())
         {
@@ -65,12 +71,12 @@ public static class AppExtensions
         app.MapHealthChecks("/health/live", new HealthCheckOptions()
         {
             Predicate = check => check.Tags.Contains("live"),
-        });
+        }).AllowAnonymous();
 
         app.MapHealthChecks("/health/ready", new HealthCheckOptions()
         {
             Predicate = check => check.Tags.Contains("ready"),
-        });
+        }).AllowAnonymous();
 
         return app;
     }

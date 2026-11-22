@@ -1,9 +1,12 @@
+using AuthService.Contracts.Authentication;
+using AuthService.Contracts.Communication.Http;
+using CatalogService.Core.Accounts;
+using CatalogService.Web.Authentication;
+using CatalogService.Web.BackgroundServices;
+using Microsoft.Extensions.Options;
 using CatalogService.Core;
 using CatalogService.Infrastructure.Postgres;
 using CatalogService.Web.Logging;
-using Godleback.Shared.Framework.Results;
-using Godleback.Shared.Kernel.Errors;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
@@ -23,28 +26,26 @@ public static class DependencyInjectionExtensions
     {
         services.AddSerilogLogging(configuration);
 
+        services.AddAuthServiceAuthentication(configuration);
+        services.AddAuthorizationBuilder().AddPolicy(CatalogAccess.ManageProducts,
+            policy => policy.RequireRole("Administrator", "Manager"));
+
+        services.AddHttpContextAccessor();
+        services.AddHttpClient<ICatalogAccountLookup, AuthServiceAccountLookup>((provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<AuthServiceOptions>>().Value;
+            client.BaseAddress = new Uri(options.BaseAddress.AbsoluteUri.TrimEnd('/') + "/");
+            client.Timeout = options.Timeout;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi();
+        services.AddHostedService<ProductMaintenanceWorker>();
         services.AddHealthCheckEndpoints(configuration);
 
-        services.AddControllers();
         services.Configure<RouteOptions>(options =>
             options.LowercaseUrls = true
         );
-
-        services.Configure<ApiBehaviorOptions>(options =>
-        {
-            options.InvalidModelStateResponseFactory =
-                context => new BadRequestObjectResult(
-                    Envelope.Failure(
-                        Error.BadRequest(
-                            new ErrorMessage(
-                                "invalid.model.state",
-                                "The request is provided in the incorrect format."
-                            )
-                        )
-                    )
-                );
-        });
 
         return services;
     }

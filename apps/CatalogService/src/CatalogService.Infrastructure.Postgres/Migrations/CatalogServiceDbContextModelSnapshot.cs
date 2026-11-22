@@ -150,6 +150,30 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("LastEditorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_editor_id");
+
+                    b.Property<DateTime?>("DeletionObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deletion_observed_at");
+
+                    b.Property<DateTime?>("LastModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_at");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "CatalogService.Domain.Models.Product.Name#ProductName", b1 =>
                         {
                             b1.IsRequired();
@@ -182,6 +206,9 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt")
+                        .HasFilter("deleted_at IS NOT NULL");
 
                     b.ToTable("products", (string)null);
                 });

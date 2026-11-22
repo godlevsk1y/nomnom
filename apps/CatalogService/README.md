@@ -1,10 +1,35 @@
 # CatalogService
 
-CatalogService contains five .NET 10 projects with the references defined in the [foundation conventions](../../docs/development-foundation.md).
-Domain and Contracts are empty; Core provides dependency registration and `IDbConnectionFactory`.
-Infrastructure.Postgres provides an empty `CatalogServiceDbContext`, a shared `NpgsqlDataSource`, and `NpgsqlConnectionFactory`.
-Web follows the supplied `Program`, `AddProgramDependencies`, and `Configure` examples, including controller registration.
-No catalog operations, controllers, migrations, entity configurations, or new tests are included.
+CatalogService owns the Product API and its PostgreSQL data.
+Product writes use EF Core, and reads use Dapper.
+
+## Product API
+
+Send an AuthService session token in the `Authorization: Bearer` header.
+CatalogService checks the current session and role through the published `AuthService.Contracts` package.
+
+| Request | Allowed roles | Success |
+| --- | --- | --- |
+| `POST /products` | Administrator, Manager | 201 with the product and a `Location` header |
+| `GET /products/{id}` | Administrator, Manager, Chef | 200 with the product and authorship |
+| `GET /products?search={text}` | Administrator, Manager, Chef | 200 with a list of active products |
+| `PUT /products/{id}` | Administrator, Manager | 200 with the saved product |
+| `DELETE /products/{id}` | Administrator, Manager | 200 with a deletion acknowledgement |
+
+Create and update require `name`, `protein`, `fat`, and `carbohydrates`.
+Nutrients use grams per 100 g of product.
+The list matches a literal, case-insensitive name fragment after trimming the search text.
+The list sorts by name without regard to case, with older products first when names tie.
+
+Details show the current author and last editor names from AuthService.
+Each association reports `Active`, `Deleted`, or `Unavailable`.
+CatalogService records a cleanup task when a detail request confirms that a stored Account no longer exists.
+The background worker clears these references while preserving product timestamps.
+An AuthService outage leaves authorship unavailable and preserves references.
+
+Deletion returns 409 while any retained ingredient references the product.
+Future dish writes must lock each referenced product row and check product availability within the same transaction.
+The maintenance worker purges eligible products 336 hours or more after it first observes the committed deletion.
 
 ## Build
 
@@ -32,10 +57,10 @@ docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml config --quie
 docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180
 ```
 
-To start only `catalog-service` and its dependencies, select the service by name.
+To run the Product API, start CatalogService and AuthService together.
 
 ```sh
-docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180 catalog-service
+docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml up -d --build --wait --wait-timeout 180 catalog-service auth-service
 docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml ps -a
 docker compose -p nomnom --env-file .env -f infra/compose-dev.yaml logs catalog-migrations catalog-service
 ```
@@ -66,6 +91,7 @@ For execution outside Compose, supply `ConnectionStrings__CatalogServiceDbContex
 Use a prepared PostgreSQL database reachable from the application host.
 The development configuration publishes PostgreSQL at `127.0.0.1:5432` by default.
 `POSTGRES_HOST` and `POSTGRES_PORT` override this address and port.
+Set `AuthServiceOptions__BaseAddress` to a reachable AuthService address.
 Set `Seq__ServerUrl` to a reachable Seq address.
 Set `Serilog__WriteTo__1__Args__serverUrl` to the same address.
 
@@ -74,10 +100,9 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The owner's issue #32 clarification excludes migration classes and entity configurations, overriding the original baseline requirement.
-The bundle therefore contains no migrations and establishes no baseline migration record.
-EF Core can create its empty migration-history table; repeated execution applies no schema migrations.
-Add real migrations only when a later task requires them.
+The bundle applies the catalog schema and Product lifecycle migrations.
+Existing products keep their values. Earlier authors and timestamps remain unknown.
+Subsequent edits record the editor and modification time.
 
 To execute the bundle again against the existing database:
 

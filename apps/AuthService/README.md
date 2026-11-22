@@ -132,6 +132,14 @@ Missing or malformed Bearer headers return HTTP 401; temporary persistence failu
 Sign-out deliberately accepts an ended session so callers can repeat it safely.
 Desktop remains unchanged.
 
+### Account name lookup
+
+CatalogService calls `GET /internal/account-names/{accountId}` with the current session token.
+AuthService accepts any signed-in role for this internal lookup.
+The gateway blocks access to the internal route.
+The result includes the Account ID, state, and display name.
+A deleted or missing Account has no display name.
+
 ## Typed communication
 
 Backend consumers call `services.AddAuthService(configuration)` from `AuthService.Contracts.Communication.Http`.
