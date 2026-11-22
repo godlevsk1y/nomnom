@@ -53,7 +53,8 @@ RUN --mount=type=secret,id=github_nuget_credentials,env=NuGetPackageSourceCreden
     --context CatalogServiceDbContext \
     --configuration Release \
     --no-build \
-    --output /out/efbundle
+    --output /out/efbundle \
+    --verbose
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime-base
 
