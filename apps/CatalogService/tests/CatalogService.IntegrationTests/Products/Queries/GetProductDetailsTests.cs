@@ -23,13 +23,13 @@ public sealed class GetProductDetailsTests(CatalogServiceTestWebFactory factory)
         using var forbiddenCreate = await _client.PostAsJsonAsync(ProductsUrl, new SaveProductRequest("Рис", 0m, 0m, 0m), Cancellation);
         using var forbiddenUpdate = await _client.PutAsJsonAsync(url, new SaveProductRequest("Рис", 0m, 0m, 0m), Cancellation);
         using var forbiddenDelete = await _client.DeleteAsync(url, Cancellation);
-        using var permitted = await _client.GetAsync(url, Cancellation);
+        using var forbiddenRead = await _client.GetAsync(url, Cancellation);
 
         await AssertErrorAsync(forbiddenCreate, HttpStatusCode.Forbidden, "access.forbidden");
         await AssertErrorAsync(forbiddenUpdate, HttpStatusCode.Forbidden, "access.forbidden");
         await AssertErrorAsync(forbiddenDelete, HttpStatusCode.Forbidden, "access.forbidden");
+        await AssertErrorAsync(forbiddenRead, HttpStatusCode.Forbidden, "access.forbidden");
         forbiddenUpdate.Headers.GetValues("X-Current-Role").Should().Equal("Chef");
-        permitted.StatusCode.Should().Be(HttpStatusCode.OK);
 
         factory.AuthService.SessionError = Error.ServiceUnavailable(new ErrorMessage("auth.unavailable", "Unavailable"));
         using var outage = await _client.GetAsync(url, Cancellation);
@@ -37,6 +37,7 @@ public sealed class GetProductDetailsTests(CatalogServiceTestWebFactory factory)
         outage.Headers.WwwAuthenticate.Should().BeEmpty();
 
         factory.AuthService.SessionError = null;
+        factory.AuthService.Role = "Manager";
         using var recovered = await _client.GetAsync(url, Cancellation);
         recovered.StatusCode.Should().Be(HttpStatusCode.OK);
 
