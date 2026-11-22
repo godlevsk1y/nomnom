@@ -28,6 +28,8 @@ public sealed class CreateProductHandler(IProductsRepository products, IValidato
 
         var product = Product.Create(name, nutrients);
         var saved = await products.AddAsync(product, cancellationToken);
-        return saved.IsFailure ? saved.Error : product.ToDto();
+        return saved.IsFailure
+            ? saved.Error
+            : new ProductDto(product.Id.Value, name.Value, nutrients.Protein, nutrients.Fat, nutrients.Carbohydrates);
     }
 }

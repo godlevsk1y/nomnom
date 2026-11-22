@@ -35,7 +35,8 @@ public sealed class UpdateProductHandler(IProductsRepository products, IValidato
         return await products.ChangeActiveAsync<ProductDto>(id.Value, (product, _) =>
         {
             product.Edit(name, nutrients);
-            return Task.FromResult<Result<ProductDto, Error>>(product.ToDto());
+            return Task.FromResult<Result<ProductDto, Error>>(
+                new ProductDto(product.Id.Value, name.Value, nutrients.Protein, nutrients.Fat, nutrients.Carbohydrates));
         }, cancellationToken);
     }
 }
