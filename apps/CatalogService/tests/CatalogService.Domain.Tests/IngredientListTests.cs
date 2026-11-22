@@ -1,3 +1,4 @@
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.Models;
 using CatalogService.Domain.ValueObjects;
 using FluentAssertions;

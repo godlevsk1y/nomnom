@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.Models;
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Kernel.Errors;

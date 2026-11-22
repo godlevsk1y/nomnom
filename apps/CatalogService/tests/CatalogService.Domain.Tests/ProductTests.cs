@@ -31,39 +31,18 @@ public class ProductTests
     }
 
     [Fact]
-    public void Updates_the_current_product_and_clears_account_references()
+    public void Updates_the_name_and_nutrients_of_the_same_product()
     {
-        var author = Guid.NewGuid();
-        var editor = Guid.NewGuid();
-        var createdAt = DateTimeOffset.UnixEpoch;
-        var modifiedAt = createdAt.AddHours(1);
         var product = Product.Create(
-            ProductName.Create("Рис сухой").Value, ProductNutrients.Create(7m, 1m, 80m).Value, author, createdAt).Value;
+            ProductName.Create("Рис сухой").Value, ProductNutrients.Create(7m, 1m, 80m).Value);
         var id = product.Id;
-        product.State.LastEditorId.Should().Be(author);
-        product.State.LastModifiedAt.Should().Be(createdAt);
+        var nutrients = ProductNutrients.Create(8m, 2m, 79m).Value;
 
-        var result = product.Edit(
-            ProductName.Create("Рис белый сухой").Value, ProductNutrients.Create(8m, 1m, 80m).Value, editor, modifiedAt);
+        product.Edit(ProductName.Create("Рис белый сухой").Value, nutrients);
 
-        result.IsSuccess.Should().BeTrue();
         product.Id.Should().Be(id);
         product.Name.Value.Should().Be("Рис белый сухой");
-        product.Nutrients.Protein.Should().Be(8m);
-        product.State.AuthorId.Should().Be(author);
-        product.State.LastEditorId.Should().Be(editor);
-        product.State.LastModifiedAt.Should().Be(modifiedAt);
-
-        product.ClearAccountReferences(author);
-
-        product.State.AuthorId.Should().BeNull();
-        product.State.LastEditorId.Should().Be(editor);
-
-        product.ClearAccountReferences(editor);
-
-        product.State.LastEditorId.Should().BeNull();
-        product.State.LastModifiedAt.Should().Be(modifiedAt);
-        product.Id.Should().Be(id);
+        product.Nutrients.Should().Be(nutrients);
     }
 
     private static decimal Parse(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);

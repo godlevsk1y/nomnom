@@ -1,3 +1,4 @@
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.ValueObjects;
 
 namespace CatalogService.Domain.Models;

@@ -1,7 +1,7 @@
 using CSharpFunctionalExtensions;
 using Godleback.Shared.Kernel.Errors;
 
-namespace CatalogService.Domain.ValueObjects;
+namespace CatalogService.Domain.Ids;
 
 public sealed record DishId
 {

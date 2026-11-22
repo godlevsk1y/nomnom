@@ -1,15 +1,18 @@
+using CatalogService.Domain.Ids;
+using CatalogService.Domain.ValueObjects;
+
 namespace CatalogService.Domain.Models;
 
-public enum Category
+public sealed class Category
 {
-    Soup = 1,
-    Salad = 2,
-    Appetizer = 3,
-    MainDishOrSide = 4,
-    BakedGoods = 5,
-    Dessert = 6,
-    SauceOrDressing = 7,
-    Drink = 8,
-    Preparation = 9,
-    Other = 10,
+    public CategoryId Id { get; }
+    public CatalogName Name { get; }
+
+    private Category(CategoryId id, CatalogName name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    public static Category Create(CatalogName name) => new(CategoryId.New(), name);
 }

@@ -1,3 +1,4 @@
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.Models;
 using CatalogService.Domain.ValueObjects;
 using FluentAssertions;
@@ -40,72 +41,51 @@ public class DishAndRecipeTests
     }
 
     [Fact]
-    public void Requires_a_predefined_category_and_base_independently()
+    public void Creates_category_and_base_entities_and_references_them_by_id()
     {
-        var name = CatalogName.Create("Chicken soup").Value;
+        var category = Category.Create(CatalogName.Create("  Супы  ").Value);
+        var basis = Base.Create(CatalogName.Create("Птица").Value);
         var yield = Grams.Create(450.25m).Value;
 
-        DishDetails.Create(name, default, Base.Poultry, yield).IsFailure.Should().BeTrue();
-        DishDetails.Create(name, Category.Soup, (Base)999, yield).IsFailure.Should().BeTrue();
-        DishDetails.Create(name, Category.Soup, Base.Poultry, yield, Guid.Empty).IsFailure.Should().BeTrue();
+        var dish = Dish.Create(CatalogName.Create("Куриный суп").Value, category.Id, basis.Id, yield);
 
-        var details = DishDetails.Create(name, Category.Soup, Base.Poultry, yield).Value;
-        var dish = Dish.Create(details, Guid.NewGuid(), DateTimeOffset.UnixEpoch).Value;
-
-        dish.Details.Category.Should().Be(Category.Soup);
-        dish.Details.Base.Should().Be(Base.Poultry);
-        dish.Details.Yield.Should().Be(yield);
-        dish.Details.PhotoId.Should().BeNull();
+        category.Name.Value.Should().Be("Супы");
+        basis.Name.Value.Should().Be("Птица");
+        category.Id.Value.Should().NotBeEmpty();
+        basis.Id.Value.Should().NotBeEmpty();
+        dish.CategoryId.Should().Be(category.Id);
+        dish.BaseId.Should().Be(basis.Id);
+        dish.Yield.Should().Be(yield);
+        dish.PhotoId.Should().BeNull();
     }
 
     [Fact]
     public void Keeps_the_recipe_link_when_the_recipe_and_dish_are_edited()
     {
-        var accountId = Guid.NewGuid();
-        var createdAt = DateTimeOffset.UnixEpoch;
-        var name = CatalogName.Create("Chicken soup").Value;
-        var details = DishDetails.Create(name, Category.Soup, Base.Poultry, Grams.Create(450.25m).Value).Value;
-        var dish = Dish.Create(details, accountId, createdAt).Value;
-        var recipe = Recipe.Create(name, PreparationText.Create("Simmer.").Value, dish.Id, accountId, createdAt).Value;
+        var category = Category.Create(CatalogName.Create("Супы").Value);
+        var basis = Base.Create(CatalogName.Create("Птица").Value);
+        var name = CatalogName.Create("Куриный суп").Value;
+        var dish = Dish.Create(name, category.Id, basis.Id, Grams.Create(450.25m).Value);
+        var dishId = dish.Id;
+        var recipe = Recipe.Create(name, PreparationText.Create("Варить.").Value, dishId);
         var recipeId = recipe.Id;
+        var newCategory = Category.Create(CatalogName.Create("Заготовки").Value);
+        var newBase = Base.Create(CatalogName.Create("Овощи").Value);
+        var photoId = PhotoId.Create(Guid.NewGuid()).Value;
+        var newName = CatalogName.Create("Овощной бульон").Value;
 
-        var editedDetails = DishDetails.Create(
-            name, Category.Soup, Base.Poultry, Grams.Create(500m).Value, Guid.NewGuid()).Value;
-        dish.Edit(editedDetails, accountId, createdAt.AddHours(1)).IsSuccess.Should().BeTrue();
-        recipe.Edit(CatalogName.Create("Stock").Value, PreparationText.Create("Chop.\nSimmer.").Value,
-            accountId, createdAt.AddHours(2)).IsSuccess.Should().BeTrue();
+        dish.Edit(newName, newCategory.Id, newBase.Id, Grams.Create(500m).Value, photoId);
+        recipe.Edit(newName, PreparationText.Create("Нарезать.\nВарить.").Value);
 
-        dish.Details.Should().Be(editedDetails);
+        dish.Id.Should().Be(dishId);
+        dish.Name.Should().Be(newName);
+        dish.CategoryId.Should().Be(newCategory.Id);
+        dish.BaseId.Should().Be(newBase.Id);
+        dish.Yield.Value.Should().Be(500m);
+        dish.PhotoId.Should().Be(photoId);
         recipe.Id.Should().Be(recipeId);
-        recipe.DishId.Should().Be(dish.Id);
-        recipe.Name.Value.Should().Be("Stock");
-        recipe.PreparationText.Value.Should().Be("Chop.\nSimmer.");
-    }
-
-    [Fact]
-    public void Preserves_the_original_soft_deletion_time_and_rejects_edits()
-    {
-        var accountId = Guid.NewGuid();
-        var createdAt = DateTimeOffset.UnixEpoch;
-        var name = CatalogName.Create("Chicken soup").Value;
-        var details = DishDetails.Create(name, Category.Soup, Base.Poultry, Grams.Create(450.25m).Value).Value;
-        var dish = Dish.Create(details, accountId, createdAt).Value;
-        var recipe = Recipe.Create(name, PreparationText.Create("Simmer.").Value, dish.Id, accountId, createdAt).Value;
-        var deletedAt = createdAt.AddHours(1);
-        var retryAt = deletedAt.AddHours(1);
-
-        recipe.MarkDeleted(deletedAt);
-        recipe.MarkDeleted(retryAt);
-        recipe.ClearAccountReferences(accountId);
-
-        recipe.State.IsDeleted.Should().BeTrue();
-        recipe.State.DeletedAt.Should().Be(deletedAt);
-        recipe.State.AuthorId.Should().BeNull();
-        recipe.State.LastEditorId.Should().BeNull();
-        recipe.State.LastModifiedAt.Should().Be(createdAt);
-
-        recipe.Edit(CatalogName.Create("Stock").Value, PreparationText.Create("Whisk.").Value, accountId, retryAt)
-            .IsFailure.Should().BeTrue();
-        recipe.PreparationText.Value.Should().Be("Simmer.");
+        recipe.DishId.Should().Be(dishId);
+        recipe.Name.Should().Be(newName);
+        recipe.PreparationText.Value.Should().Be("Нарезать.\nВарить.");
     }
 }

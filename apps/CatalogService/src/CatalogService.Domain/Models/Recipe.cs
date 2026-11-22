@@ -1,46 +1,28 @@
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.ValueObjects;
-using CSharpFunctionalExtensions;
-using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Domain.Models;
 
 public sealed class Recipe
 {
-    public Guid Id { get; private set; }
+    public RecipeId Id { get; private set; } = null!;
     public CatalogName Name { get; private set; } = null!;
     public PreparationText PreparationText { get; private set; } = null!;
     public DishId DishId { get; private set; } = null!;
-    public CatalogRecordState State { get; private set; } = null!;
 
     private Recipe() { }
 
-    public static Result<Recipe, Error> Create(
-        CatalogName name, PreparationText preparationText, DishId dishId, Guid authorId, DateTimeOffset createdAt) =>
-        CatalogRecordState.Create(authorId, createdAt).Map(state => new Recipe
-        {
-            Id = Guid.NewGuid(),
-            Name = name,
-            PreparationText = preparationText,
-            DishId = dishId,
-            State = state,
-        });
-
-    public UnitResult<Error> Edit(
-        CatalogName name, PreparationText preparationText, Guid editorId, DateTimeOffset modifiedAt)
+    public static Recipe Create(CatalogName name, PreparationText preparationText, DishId dishId) => new()
     {
-        var state = State.Edit(editorId, modifiedAt);
-        if (state.IsFailure)
-        {
-            return state.Error;
-        }
+        Id = RecipeId.New(),
+        Name = name,
+        PreparationText = preparationText,
+        DishId = dishId,
+    };
 
+    public void Edit(CatalogName name, PreparationText preparationText)
+    {
         Name = name;
         PreparationText = preparationText;
-        State = state.Value;
-        return UnitResult.Success<Error>();
     }
-
-    public void MarkDeleted(DateTimeOffset deletedAt) => State = State.MarkDeleted(deletedAt);
-
-    public void ClearAccountReferences(Guid accountId) => State = State.ClearAccountReferences(accountId);
 }

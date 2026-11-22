@@ -1,39 +1,36 @@
+using CatalogService.Domain.Ids;
 using CatalogService.Domain.ValueObjects;
-using CSharpFunctionalExtensions;
-using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Domain.Models;
 
 public sealed class Dish
 {
     public DishId Id { get; private set; } = null!;
-    public DishDetails Details { get; private set; } = null!;
-    public CatalogRecordState State { get; private set; } = null!;
+    public CatalogName Name { get; private set; } = null!;
+    public CategoryId CategoryId { get; private set; } = null!;
+    public BaseId BaseId { get; private set; } = null!;
+    public Grams Yield { get; private set; } = null!;
+    public PhotoId? PhotoId { get; private set; }
 
     private Dish() { }
 
-    public static Result<Dish, Error> Create(DishDetails details, Guid authorId, DateTimeOffset createdAt) =>
-        CatalogRecordState.Create(authorId, createdAt).Map(state => new Dish
+    public static Dish Create(CatalogName name, CategoryId categoryId, BaseId baseId, Grams yield, PhotoId? photoId = null) =>
+        new()
         {
             Id = DishId.New(),
-            Details = details,
-            State = state,
-        });
+            Name = name,
+            CategoryId = categoryId,
+            BaseId = baseId,
+            Yield = yield,
+            PhotoId = photoId,
+        };
 
-    public UnitResult<Error> Edit(DishDetails details, Guid editorId, DateTimeOffset modifiedAt)
+    public void Edit(CatalogName name, CategoryId categoryId, BaseId baseId, Grams yield, PhotoId? photoId)
     {
-        var state = State.Edit(editorId, modifiedAt);
-        if (state.IsFailure)
-        {
-            return state.Error;
-        }
-
-        Details = details;
-        State = state.Value;
-        return UnitResult.Success<Error>();
+        Name = name;
+        CategoryId = categoryId;
+        BaseId = baseId;
+        Yield = yield;
+        PhotoId = photoId;
     }
-
-    public void MarkDeleted(DateTimeOffset deletedAt) => State = State.MarkDeleted(deletedAt);
-
-    public void ClearAccountReferences(Guid accountId) => State = State.ClearAccountReferences(accountId);
 }
