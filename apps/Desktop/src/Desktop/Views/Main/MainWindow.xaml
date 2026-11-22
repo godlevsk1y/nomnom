@@ -48,8 +48,8 @@
                         <Setter Property="Padding" Value="6,12" />
                     </Style>
                 </TabControl.Resources>
-                <TabItem Header="Продукты" />
-                <TabItem Header="Блюда" />
+                <TabItem x:Name="ProductsTab" Header="Продукты" />
+                <TabItem x:Name="DishesTab" Header="Блюда" />
                 <TabItem Header="Рецепты" />
                 <TabItem x:Name="UsersTab" Header="Пользователи" />
             </TabControl>

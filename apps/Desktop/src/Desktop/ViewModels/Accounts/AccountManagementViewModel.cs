@@ -1,7 +1,8 @@
-using System.Net;
+﻿using System.Net;
 using AuthService.Contracts.Accounts;
 using Desktop.Models.Accounts;
 using Desktop.Services.Authentication;
+using Desktop.Services.Http;
 using Desktop.ViewModels.Common;
 
 namespace Desktop.ViewModels.Accounts;
@@ -108,7 +109,7 @@ internal sealed class AccountManagementViewModel(
             if (SelectedRow?.Id == row.Id)
                 ShowAccount(account);
         }
-        catch (AuthApiException)
+        catch (ApiException)
         {
             SelectedRow = null;
             throw;
@@ -202,7 +203,7 @@ internal sealed class AccountManagementViewModel(
             await ReadPageAsync(Page?.Page ?? 1, _appliedSearch, _appliedRole, SelectedAccount?.Id);
             Message = successMessage;
         }
-        catch (AuthApiException exception) when (exception.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
+        catch (ApiException exception) when (exception.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
         {
             Message = $"{successMessage} Не удалось обновить список. {exception.Message}";
         }
@@ -250,7 +251,7 @@ internal sealed class AccountManagementViewModel(
                 {
                     return await request();
                 }
-                catch (AuthApiException exception) when (targetId.HasValue && exception.StatusCode == HttpStatusCode.NotFound)
+                catch (ApiException exception) when (targetId.HasValue && exception.StatusCode == HttpStatusCode.NotFound)
                 {
                     CanEditAccount = false;
                     SelectedRow = null;
@@ -263,23 +264,23 @@ internal sealed class AccountManagementViewModel(
             {
                 return false;
             }
-            catch (AuthApiException) when (windowClosed.IsCancellationRequested)
+            catch (ApiException) when (windowClosed.IsCancellationRequested)
             {
                 return false;
             }
-            catch (AuthApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
+            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
             {
                 SessionEnded?.Invoke(exception.Message);
                 return false;
             }
-            catch (AuthApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
             {
                 RevokeAccess();
                 Message = exception.Message;
                 await RefreshCurrentRoleAsync();
                 return false;
             }
-            catch (AuthApiException exception) when (unconfirmedMessage is not null && exception.OutcomeUnconfirmed)
+            catch (ApiException exception) when (unconfirmedMessage is not null && exception.OutcomeUnconfirmed)
             {
                 Message = unconfirmedMessage;
                 return false;
@@ -287,7 +288,7 @@ internal sealed class AccountManagementViewModel(
         });
     }
 
-    private void RevokeAccess()
+    public void RevokeAccess()
     {
         CanManage = false;
         CanEditAccount = false;
@@ -303,14 +304,14 @@ internal sealed class AccountManagementViewModel(
             windowClosed.ThrowIfCancellationRequested();
             CurrentAccountChanged?.Invoke(session.FirstName, session.LastName, session.Role);
         }
-        catch (AuthApiException exception) when (!windowClosed.IsCancellationRequested)
+        catch (ApiException exception) when (!windowClosed.IsCancellationRequested)
         {
             if (exception.StatusCode == HttpStatusCode.Unauthorized)
                 SessionEnded?.Invoke(exception.Message);
             else
                 Message += $" {exception.Message}";
         }
-        catch (AuthApiException) when (windowClosed.IsCancellationRequested)
+        catch (ApiException) when (windowClosed.IsCancellationRequested)
         {
         }
         catch (OperationCanceledException) when (windowClosed.IsCancellationRequested)

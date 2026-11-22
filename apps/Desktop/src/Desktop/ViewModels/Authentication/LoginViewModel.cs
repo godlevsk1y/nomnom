@@ -1,7 +1,7 @@
-using System.Net;
+﻿using System.Net;
 using AuthService.Contracts.Accounts;
 using AuthService.Contracts.Sessions;
-using Desktop.Services.Authentication;
+using Desktop.Services.Http;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Common;
 
@@ -38,7 +38,7 @@ internal sealed class LoginViewModel : OperationViewModel
         {
             return await _sessions.RestoreAsync(CancellationToken.None);
         }
-        catch (AuthApiException exception) when (exception.StatusCode != HttpStatusCode.Unauthorized)
+        catch (ApiException exception) when (exception.StatusCode != HttpStatusCode.Unauthorized)
         {
             CanRetry = true;
             throw;

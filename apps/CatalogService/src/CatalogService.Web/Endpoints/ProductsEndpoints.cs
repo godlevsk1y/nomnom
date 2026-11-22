@@ -16,14 +16,13 @@ internal static class ProductsEndpoints
 {
     internal static void MapProductsEndpoints(this WebApplication app)
     {
-        var products = app.MapGroup("/products").RequireAuthorization();
+        var products = app.MapGroup("/products")
+            .RequireAuthorization(policy => policy.RequireRole("Administrator", "Manager"));
         products.MapGet("", ListProductsAsync);
         products.MapGet("/{productId:guid}", GetProductDetailsAsync);
-
-        var writes = products.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Administrator", "Manager"));
-        writes.MapPost("", CreateProductAsync);
-        writes.MapPut("/{productId:guid}", UpdateProductAsync);
-        writes.MapDelete("/{productId:guid}", DeleteProductAsync);
+        products.MapPost("", CreateProductAsync);
+        products.MapPut("/{productId:guid}", UpdateProductAsync);
+        products.MapDelete("/{productId:guid}", DeleteProductAsync);
     }
 
     private static async Task<IResult> CreateProductAsync(

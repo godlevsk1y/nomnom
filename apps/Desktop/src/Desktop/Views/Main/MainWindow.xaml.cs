@@ -1,8 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
+using Desktop.Services.Catalog;
 using Desktop.ViewModels.Accounts;
 using Desktop.ViewModels.Main;
+using Desktop.ViewModels.Products;
 using Desktop.Views.Accounts;
+using Desktop.Views.Products;
 
 namespace Desktop.Views.Main;
 
@@ -10,25 +13,65 @@ public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
     private readonly CancellationTokenSource _windowClosed = new();
-    private readonly AccountManagementViewModel? _accounts;
+    private readonly CatalogApiClient _catalog;
+    private AccountManagementViewModel? _accounts;
 
     internal MainWindow(MainWindowViewModel viewModel)
     {
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
+        _catalog = _viewModel.CreateCatalog(_windowClosed.Token, EndSession);
+        UpdateTabs();
 
-        if (viewModel.CanManageUsers)
+        _viewModel.PropertyChanged += (_, e) =>
         {
-            _accounts = viewModel.CreateAccountManagement(_windowClosed.Token);
-            _accounts.CurrentAccountChanged += viewModel.UpdateCurrentAccount;
-            _accounts.SessionEnded += EndSession;
-            UsersTab.Content = new AccountsView(_accounts);
+            if (e.PropertyName == nameof(MainWindowViewModel.RoleCode))
+                UpdateTabs();
+        };
+    }
+
+    private void UpdateTabs()
+    {
+        if (_viewModel.CanBrowseProducts)
+        {
+            ProductsTab.Content ??= new ProductsView(new ProductsViewModel(_catalog, _windowClosed.Token));
+            if (!MainTabs.Items.Contains(ProductsTab))
+                MainTabs.Items.Insert(0, ProductsTab);
         }
         else
         {
-            MainTabs.Items.Remove(UsersTab);
+            if (MainTabs.SelectedItem == ProductsTab)
+                MainTabs.SelectedItem = DishesTab;
+            MainTabs.Items.Remove(ProductsTab);
+            ProductsTab.Content = null;
         }
+
+        if (_viewModel.CanManageUsers)
+        {
+            if (_accounts is null)
+            {
+                _accounts = _viewModel.CreateAccountManagement(_windowClosed.Token);
+                _accounts.CurrentAccountChanged += _viewModel.UpdateCurrentAccount;
+                _accounts.SessionEnded += EndSession;
+                UsersTab.Content = new AccountsView(_accounts);
+                if (!MainTabs.Items.Contains(UsersTab))
+                    MainTabs.Items.Add(UsersTab);
+            }
+        }
+        else
+        {
+            _accounts?.RevokeAccess();
+            if (MainTabs.SelectedItem != UsersTab)
+                RemoveUsersTab();
+        }
+    }
+
+    private void RemoveUsersTab()
+    {
+        MainTabs.Items.Remove(UsersTab);
+        UsersTab.Content = null;
+        _accounts = null;
     }
 
     private async void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -44,25 +87,24 @@ public partial class MainWindow : Window
         else if (e.RemovedItems.Contains(UsersTab))
         {
             _accounts.CloseEditor();
-            if (!_accounts.CanManage)
-            {
-                MainTabs.Items.Remove(UsersTab);
-                UsersTab.Content = null;
-            }
+            if (!_viewModel.CanManageUsers)
+                RemoveUsersTab();
         }
     }
 
     private void EndSession(string message)
     {
-        if (IsVisible)
-            ((App)Application.Current).ShowLogin(message: _viewModel.EndSession(message));
+        var app = (App)Application.Current;
+        if (ReferenceEquals(app.MainWindow, this))
+            app.ShowLogin(message: _viewModel.EndSession(message));
     }
 
     private async void SignOut_Click(object sender, RoutedEventArgs e)
     {
         var message = await _viewModel.SignOutAsync();
-        if (message is not null && IsVisible)
-            ((App)Application.Current).ShowLogin(message: message);
+        var app = (App)Application.Current;
+        if (message is not null && ReferenceEquals(app.MainWindow, this))
+            app.ShowLogin(message: message);
     }
 
     protected override void OnClosed(EventArgs e)

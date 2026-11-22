@@ -1,6 +1,6 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using Desktop.Services.Authentication;
+using Desktop.Services.Http;
 using Desktop.Services.Sessions;
 
 namespace Desktop.ViewModels.Common;
@@ -41,7 +41,7 @@ internal abstract class OperationViewModel : INotifyPropertyChanged
         {
             return await operation();
         }
-        catch (Exception exception) when (exception is AuthApiException or SessionStorageException)
+        catch (Exception exception) when (exception is ApiException or SessionStorageException)
         {
             Message = exception.Message;
             return default;
