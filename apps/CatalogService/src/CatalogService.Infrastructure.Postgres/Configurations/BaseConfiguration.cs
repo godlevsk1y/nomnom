@@ -11,14 +11,18 @@ internal sealed class BaseConfiguration : IEntityTypeConfiguration<Base>
     public void Configure(EntityTypeBuilder<Base> builder)
     {
         builder.ToTable("bases");
+
         builder.HasKey(dishBase => dishBase.Id);
+
         builder.Property(dishBase => dishBase.Id)
             .HasConversion(id => id.Value, value => BaseId.Create(value).Value)
             .HasColumnName("id")
             .ValueGeneratedNever();
 
         builder.ComplexProperty(dishBase => dishBase.Name, name =>
-            name.Property(value => value.Value).HasColumnName("name").HasMaxLength(CatalogName.MaxLength));
+            name.Property(value => value.Value)
+                .HasColumnName("name")
+                .HasMaxLength(CatalogName.MaxLength));
 
         ImmutableEntityMaterialization.Configure(builder);
     }

@@ -40,11 +40,6 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
-                    author_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    last_editor_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    last_modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
                     name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     carbohydrates = table.Column<decimal>(type: "numeric(5,2)", precision: 5, scale: 2, nullable: false),
                     fat = table.Column<decimal>(type: "numeric(5,2)", precision: 5, scale: 2, nullable: false),
@@ -63,11 +58,6 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                     category_id = table.Column<Guid>(type: "uuid", nullable: false),
                     base_id = table.Column<Guid>(type: "uuid", nullable: false),
                     photo_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    author_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    last_editor_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    last_modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
                     name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     yield_grams = table.Column<decimal>(type: "numeric", nullable: false)
                 },
@@ -119,11 +109,6 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     dish_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    author_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
-                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    last_editor_id = table.Column<Guid>(type: "uuid", nullable: true),
-                    last_modified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
                     name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     preparation_text = table.Column<string>(type: "character varying(20000)", maxLength: 20000, nullable: false)
                 },
@@ -176,9 +161,8 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                     ) WITH ORDINALITY AS parts(part, position)
                 );
 
-                CREATE UNIQUE INDEX uq_products_active_name
-                ON products (catalog_product_name_key(name) COLLATE "C")
-                WHERE deleted_at IS NULL;
+                CREATE UNIQUE INDEX uq_products_name
+                ON products (catalog_product_name_key(name) COLLATE "C");
                 """);
 
             migrationBuilder.InsertData(
