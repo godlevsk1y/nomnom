@@ -9,6 +9,8 @@ public sealed class Product
     public ProductName Name { get; private set; } = null!;
     public ProductNutrients Nutrients { get; private set; } = null!;
 
+    public DateTime? DeletedAt { get; private set; }
+
     private Product() { }
 
     public static Product Create(ProductName name, ProductNutrients nutrients) => new()
@@ -23,4 +25,6 @@ public sealed class Product
         Name = name;
         Nutrients = nutrients;
     }
+
+    public void SoftDelete(DateTime now) => DeletedAt ??= now;
 }

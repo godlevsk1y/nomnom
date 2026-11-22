@@ -8,6 +8,8 @@ namespace CatalogService.Infrastructure.Postgres.Configurations;
 
 internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
+    internal const string ActiveNameUniqueIndex = "uq_products_name";
+
     public void Configure(EntityTypeBuilder<Product> builder)
     {
         builder.ToTable("products");
@@ -18,6 +20,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasConversion(id => id.Value, value => ProductId.Create(value).Value)
             .HasColumnName("id")
             .ValueGeneratedNever();
+
+        builder.Property(product => product.DeletedAt).HasColumnName("deleted_at");
 
         // EF Core 10 cannot index a complex property. The migration creates the unique name index.
         builder.ComplexProperty(product => product.Name, name =>

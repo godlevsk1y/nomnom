@@ -150,6 +150,10 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "CatalogService.Domain.Models.Product.Name#ProductName", b1 =>
                         {
                             b1.IsRequired();

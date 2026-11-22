@@ -1,4 +1,6 @@
 using CatalogService.Core.Database;
+using CatalogService.Core.Features.Products;
+using CatalogService.Infrastructure.Postgres.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,8 @@ public static class DependencyInjectionExtensions
         );
 
         services.AddScoped<IDbConnectionFactory, NpgsqlConnectionFactory>();
+
+        services.AddScoped<IProductsRepository, ProductsRepository>();
 
         return services;
     }

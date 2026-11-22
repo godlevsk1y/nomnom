@@ -5,6 +5,7 @@
     <ProjectReference Include="../CatalogService.Contracts/CatalogService.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="AuthService.Contracts" />
     <PackageReference Include="AspNetCore.HealthChecks.Uris" />
     <PackageReference Include="Godleback.Shared.Framework" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
