@@ -384,10 +384,10 @@ Administrative responses never return passwords or password hashes.
 Administrative lists are paginated and search first name or last name, without searching login.
 Deleted Accounts are unavailable through administrative lists, direct reads, and edits; this work adds no deleted-Account filter.
 The [Account administration specification](https://github.com/godlevsk1y/nomnom/issues/68) defines the API contract, implementation details, and planned verification.
-Administrators and Chefs can edit or delete any dish, regardless of its author.
-Administrators and Chefs can view, add, edit, and delete any recipe.
-Managers can only view dishes and recipes and can view, add, edit, and delete products.
-Chefs can only view products.
+Administrators and Managers can view, add, edit, and delete products and dishes, regardless of authorship.
+Chefs can view dishes and their ingredient lists. The Products tab and standalone Product API are restricted to Administrators and Managers.
+All three roles can view recipes. Administrators can also add, edit, and delete recipes, regardless of authorship.
+The WPF work for product and dish management leaves the Recipes tab visible and empty for every role. Recipe browsing and management are deferred.
 Users of every role can edit their own Profile and change their own password under the same rules.
 
 ## Sessions and access

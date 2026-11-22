@@ -99,12 +99,12 @@ The server enforces current permissions independently of the interface; the [ses
 | Role | Dishes | Products | Recipes | User administration |
 | --- | --- | --- | --- | --- |
 | Administrator (Администратор) | View, add, edit, delete | View, add, edit, delete | View, add, edit, delete | Create, view, edit, delete Accounts of every role |
-| Manager (Менеджер) | View only | View, add, edit, delete | View only | Not allowed |
-| Chef (Шеф-повар) | View, add, edit, delete | View only | View, add, edit, delete | Not allowed |
+| Manager (Менеджер) | View, add, edit, delete | View, add, edit, delete | View only | Not allowed |
+| Chef (Шеф-повар) | View only | Not allowed | View only | Not allowed |
 
-These customer permissions take precedence over the first-version author-only restriction on dish editing and deletion.
-Administrators and Chefs can edit or delete any dish, regardless of its author.
-Administrators and Chefs can edit or delete any recipe, regardless of its author.
+Administrators and Managers can edit or delete any dish, regardless of its author.
+Administrators can edit or delete any recipe, regardless of its author.
+Chefs can view the product names and weights in a dish's ingredient list.
 The owner confirmed exactly three roles: Administrator (Администратор), Manager (Менеджер), and Chef (Шеф-повар).
 Cook (Повар) is not a separate role or an alternative name.
 This clarification supersedes the source documents' reference to the Cook role.

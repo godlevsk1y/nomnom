@@ -38,10 +38,10 @@ The user who most recently saved a product, dish, or recipe.
 A user role with permission to manage all catalog content and Accounts of every role, including other Administrators.
 
 **Manager**:
-A user role with permission to manage products and view dishes and recipes.
+A user role with permission to manage products and dishes and view recipes.
 
 **Chef**:
-A user role with permission to manage dishes and recipes and view products.
+A user role with permission to view dishes, their ingredient lists, and recipes.
 _Avoid_: Cook
 
 **Tag**:
