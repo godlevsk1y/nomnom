@@ -53,7 +53,13 @@ Build success alone does not verify visible-window behavior; check opening and c
 ## Structure
 
 `App.xaml` supplies the application entry point and opens `Views/MainWindow.xaml` through `StartupUri`.
-The window's code-behind only initializes its XAML.
-Future behavior follows Model–View–ViewModel (MVVM), which separates views from presentation logic and domain data.
-ViewModels, commands, bindings, models, and an MVVM library remain deferred until behavior needs them.
+
+The `src/Desktop/` project follows Model–View–ViewModel (MVVM):
+
+- `Views/` contains XAML windows and views. The main window's code-behind only initializes its XAML.
+- `ViewModels/` is for presentation state and commands that views can bind to.
+- `Models/` is for data used by the desktop client.
+- `Services/` is for HTTP clients that call APIs and handle API responses for the view models.
+
+The reserved folders use `.gitkeep` so they are present after checkout.
 `tests/` reserves the agreed directory layout and contains no test projects or tests.
