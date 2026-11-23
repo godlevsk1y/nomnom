@@ -2,6 +2,8 @@ using System.Net.Http;
 using Desktop.Models.Accounts;
 using Desktop.Services.Authentication;
 using Desktop.Services.Catalog;
+using Desktop.Services.Files;
+using Desktop.Services.Http;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Accounts;
 using Desktop.ViewModels.Common;
@@ -9,8 +11,8 @@ using Desktop.ViewModels.Common;
 namespace Desktop.ViewModels.Main;
 
 internal sealed class MainWindowViewModel(
-    AccountSessionService sessions, AuthApiClient api, HttpClient catalogHttpClient, string token, Guid accountId,
-    string firstName, string lastName, string role) : OperationViewModel
+    AccountSessionService sessions, AuthApiClient api, HttpClient catalogHttpClient, HttpClient fileHttpClient,
+    string token, Guid accountId, string firstName, string lastName, string role) : OperationViewModel
 {
     public string FullName
     {
@@ -36,13 +38,14 @@ internal sealed class MainWindowViewModel(
     public AccountManagementViewModel CreateAccountManagement(CancellationToken windowClosed) =>
         new(api, token, accountId, windowClosed);
 
-    public CatalogApiClient CreateCatalog(CancellationToken windowClosed, Action<string> endSession)
+    public (CatalogApiClient Catalog, FileApiClient Files) CreateCatalogClients(
+        CancellationToken windowClosed, Action<string> endSession)
     {
-        var catalog = new CatalogApiClient(catalogHttpClient, api, token, windowClosed);
-        catalog.SessionEnded += endSession;
-        catalog.RoleRefreshed += UpdateRole;
-        catalog.AccessMessageChanged += message => Message = message;
-        return catalog;
+        var session = new ApiSession(api, token, windowClosed);
+        session.SessionEnded += endSession;
+        session.RoleRefreshed += UpdateRole;
+        session.AccessMessageChanged += message => Message = message;
+        return (new CatalogApiClient(catalogHttpClient, session), new FileApiClient(fileHttpClient, session));
     }
 
     public void UpdateCurrentAccount(string firstName, string lastName, string role)

@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using Desktop.Services.Catalog;
-using Desktop.Services.Files;
 using Desktop.ViewModels.Accounts;
 using Desktop.ViewModels.Dishes;
 using Desktop.ViewModels.Main;
@@ -21,13 +20,13 @@ public partial class MainWindow : Window
     private ProductsViewModel? _products;
     private AccountManagementViewModel? _accounts;
 
-    internal MainWindow(MainWindowViewModel viewModel, FileApiClient files)
+    internal MainWindow(MainWindowViewModel viewModel)
     {
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
-        _catalog = _viewModel.CreateCatalog(_windowClosed.Token, EndSession);
-        _dishes = new DishesViewModel(_catalog, _windowClosed.Token);
+        (_catalog, var files) = _viewModel.CreateCatalogClients(_windowClosed.Token, EndSession);
+        _dishes = new DishesViewModel(_catalog, files, _windowClosed.Token);
         DishesTab.Content = new DishesView(_dishes, files, _windowClosed.Token);
         UpdateTabs();
 

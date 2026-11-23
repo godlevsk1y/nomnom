@@ -58,6 +58,18 @@
                     </StackPanel>
                 </UniformGrid>
 
+                <StackPanel Margin="0,16,0,0"
+                            Visibility="{Binding IsNew, Converter={StaticResource BooleanToVisibility}}">
+                    <Label Content="Фотография (необязательно)" Style="{StaticResource FieldLabel}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" IsEnabled="{Binding CanSave}">
+                        <Button Content="Выбрать файл" Click="ChoosePhoto_Click" Style="{StaticResource OutlinedButton}" />
+                        <Button Content="Убрать фото" Click="RemovePhoto_Click" Style="{StaticResource TextButton}"
+                                Margin="8,0,0,0" Visibility="{Binding Visibility, ElementName=PhotoPreview}" />
+                    </StackPanel>
+                    <Image x:Name="PhotoPreview" Visibility="Collapsed" Width="240" Height="144" Stretch="Uniform"
+                           HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="Предпросмотр фотографии" />
+                </StackPanel>
+
                 <TextBlock Text="Состав" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,8" />
                 <Grid>
                     <Grid.ColumnDefinitions>

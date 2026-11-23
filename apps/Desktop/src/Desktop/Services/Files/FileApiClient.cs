@@ -1,11 +1,32 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using Desktop.Services.Http;
+using FileService.Contracts.Photos;
 
 namespace Desktop.Services.Files;
 
-internal sealed class FileApiClient(HttpClient httpClient)
+internal sealed class FileApiClient(HttpClient httpClient, ApiSession session)
 {
+    private const string InvalidResponse = "Служба фотографий вернула неожиданный ответ.";
+    private const string ServiceUnavailable = "Не удалось связаться со службой фотографий.";
+
+    private readonly ApiClient _api = new(httpClient, InvalidResponse, ServiceUnavailable);
     private readonly SemaphoreSlim _photoRequests = new(6);
+
+    public async Task<Guid> UploadPhotoAsync(byte[] content)
+    {
+        using var request = session.CreateRequest(HttpMethod.Post, "photos");
+        var form = new MultipartFormDataContent();
+        request.Content = form;
+        form.Add(new ByteArrayContent(content), "photo", "photo");
+
+        var response = await session.SendAsync<UploadPhotoResponse>(_api, request, HttpStatusCode.Created);
+        if (response.PhotoId == Guid.Empty)
+            throw new ApiException(InvalidResponse);
+
+        return response.PhotoId;
+    }
 
     public async Task<byte[]?> GetPhotoAsync(Guid photoId, CancellationToken cancellationToken)
     {
