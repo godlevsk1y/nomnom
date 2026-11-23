@@ -1,5 +1,7 @@
 using System.Net.Http;
+using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using AuthService.Contracts.Accounts;
 using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
@@ -21,6 +23,10 @@ public partial class App : Application
 
     public App()
     {
+        // LibreWPF preview.69 leaves the synchronization context unset during macOS input events.
+        if (OperatingSystem.IsMacOS() && SynchronizationContext.Current is null)
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
+
         _authApi = new AuthApiClient(_authHttpClient);
         _sessions = new AccountSessionService(_authApi, new SessionTokenStore());
     }

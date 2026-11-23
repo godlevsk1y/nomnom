@@ -6,11 +6,16 @@ namespace Desktop.Services.Sessions;
 
 internal sealed class SessionTokenStore
 {
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NomNom", "session.bin");
+    // A local LibreWPF run on macOS keeps the session in memory because DPAPI requires Windows.
+    private readonly string? _path = OperatingSystem.IsMacOS()
+        ? null
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NomNom", "session.bin");
 
     public string? Read()
     {
+        if (_path is null)
+            return null;
+
         try
         {
             var protectedBytes = File.ReadAllBytes(_path);
@@ -29,6 +34,9 @@ internal sealed class SessionTokenStore
 
     public void Save(string token)
     {
+        if (_path is null)
+            return;
+
         var temporaryPath = $"{_path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -52,6 +60,9 @@ internal sealed class SessionTokenStore
 
     public void Clear()
     {
+        if (_path is null)
+            return;
+
         try
         {
             File.Delete(_path);
