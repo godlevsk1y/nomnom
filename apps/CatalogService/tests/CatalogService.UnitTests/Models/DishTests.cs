@@ -15,7 +15,7 @@ public class DishTests
         var baseId = BaseId.Create(Guid.NewGuid()).Value;
         var yield = Grams.Create(450.25m).Value;
 
-        var dish = Dish.Create(CatalogName.Create("Куриный суп").Value, categoryId, baseId, yield, Guid.NewGuid(), DateTime.UtcNow);
+        var dish = Dish.Create(CatalogName.Create("Куриный суп").Value, categoryId, baseId, yield, DateTime.UtcNow);
 
         dish.CategoryId.Should().Be(categoryId);
         dish.BaseId.Should().Be(baseId);
@@ -29,14 +29,14 @@ public class DishTests
         var categoryId = CategoryId.Create(Guid.NewGuid()).Value;
         var baseId = BaseId.Create(Guid.NewGuid()).Value;
         var dish = Dish.Create(CatalogName.Create("Куриный суп").Value, categoryId, baseId,
-            Grams.Create(450.25m).Value, Guid.NewGuid(), DateTime.UtcNow);
+            Grams.Create(450.25m).Value, DateTime.UtcNow);
         var dishId = dish.Id;
         var newCategoryId = CategoryId.Create(Guid.NewGuid()).Value;
         var newBaseId = BaseId.Create(Guid.NewGuid()).Value;
         var photoId = PhotoId.Create(Guid.NewGuid()).Value;
         var newName = CatalogName.Create("Овощной бульон").Value;
 
-        dish.Edit(newName, newCategoryId, newBaseId, Grams.Create(500m).Value, Guid.NewGuid(), DateTime.UtcNow, photoId);
+        dish.Edit(newName, newCategoryId, newBaseId, Grams.Create(500m).Value, DateTime.UtcNow, photoId);
 
         dish.Id.Should().Be(dishId);
         dish.Name.Should().Be(newName);

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using CatalogService.Contracts.Dishes;
 using CatalogService.Core.Features.Dishes.Commands.CreateDish;
 using CatalogService.Core.Features.Dishes.Commands.DeleteDish;
@@ -30,10 +29,10 @@ internal static class DishesEndpoints
     }
 
     private static async Task<IResult> CreateDishAsync(
-        SaveDishRequest request, ClaimsPrincipal user, ICommandHandler<CreateDishCommand, DishDto> handler,
+        SaveDishRequest request, ICommandHandler<CreateDishCommand, DishDto> handler,
         CancellationToken cancellationToken)
     {
-        var command = new CreateDishCommand(request, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        var command = new CreateDishCommand(request);
         var result = await handler.Handle(command, cancellationToken);
         return result.IsFailure
             ? EndpointResults.Error(result.Error)
@@ -41,10 +40,10 @@ internal static class DishesEndpoints
     }
 
     private static async Task<IResult> UpdateDishAsync(
-        Guid dishId, SaveDishRequest request, ClaimsPrincipal user, ICommandHandler<UpdateDishCommand, DishDto> handler,
+        Guid dishId, SaveDishRequest request, ICommandHandler<UpdateDishCommand, DishDto> handler,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateDishCommand(dishId, request, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        var command = new UpdateDishCommand(dishId, request);
         var result = await handler.Handle(command, cancellationToken);
         return result.IsFailure ? EndpointResults.Error(result.Error) : EndpointResults.Ok(result.Value);
     }

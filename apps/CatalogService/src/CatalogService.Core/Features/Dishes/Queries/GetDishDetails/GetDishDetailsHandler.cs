@@ -18,7 +18,7 @@ public sealed partial class GetDishDetailsHandler(
         // A single PostgreSQL statement reads the dish and all nutrition inputs from one snapshot.
         const string sql = """
             SELECT d.id, d.name, d.category_id, d.base_id, d.yield_grams,
-                   d.photo_id, d.author_id, d.last_editor_id, d.modified_at,
+                   d.photo_id, d.modified_at,
                    i.product_id, p.name, i.weight_grams,
                    p.protein, p.fat, p.carbohydrates
             FROM dishes d
@@ -44,7 +44,7 @@ public sealed partial class GetDishDetailsHandler(
             var nutrition = DishNutritionCalculator.Calculate(ingredients, dish.YieldGrams);
 
             return new DishDetailsDto(dish.Id, dish.Name, dish.CategoryId, dish.BaseId, dish.YieldGrams, dish.PhotoId,
-                dish.AuthorId, dish.LastEditorId, dish.ModifiedAt,
+                dish.ModifiedAt,
                 ingredients.Select(ingredient => new IngredientDto(
                     ingredient.ProductId, ingredient.Name, ingredient.WeightGrams)).ToArray(),
                 nutrition, nutrition is null ? "Не удалось рассчитать пищевую ценность блюда." : null);

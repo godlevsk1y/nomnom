@@ -3,4 +3,4 @@ using Godleback.Shared.Core.Abstractions;
 
 namespace CatalogService.Core.Features.Dishes.Commands.CreateDish;
 
-public sealed record CreateDishCommand(SaveDishRequest Request, Guid AccountId) : ICommand;
+public sealed record CreateDishCommand(SaveDishRequest Request) : ICommand;

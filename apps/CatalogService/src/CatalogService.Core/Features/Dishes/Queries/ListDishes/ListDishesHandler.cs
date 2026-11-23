@@ -25,11 +25,11 @@ public sealed partial class ListDishesHandler(IDbConnectionFactory connectionFac
 
         const string sql = """
             SELECT id, name, category_id, base_id, yield_grams,
-                   photo_id, author_id, last_editor_id, modified_at
+                   photo_id, modified_at
             FROM dishes
             WHERE deleted_at IS NULL AND name COLLATE pg_c_utf8 ILIKE @Pattern ESCAPE '!'
               AND (cardinality(@CategoryIds) = 0 OR category_id = ANY(@CategoryIds))
-            ORDER BY lower(name COLLATE pg_c_utf8) COLLATE "C", creation_order
+            ORDER BY lower(name COLLATE pg_c_utf8) COLLATE "C", id
             """;
 
         try

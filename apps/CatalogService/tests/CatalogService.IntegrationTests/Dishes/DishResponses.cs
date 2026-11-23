@@ -38,14 +38,14 @@ internal static class DishResponses
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<CatalogServiceDbContext>();
         var dish = Dish.Create(CatalogName.Create(request.Name).Value, CategoryId.Create(request.CategoryId).Value,
-            BaseId.Create(request.BaseId).Value, Grams.Create(request.YieldGrams).Value, Guid.NewGuid(),
+            BaseId.Create(request.BaseId).Value, Grams.Create(request.YieldGrams).Value,
             factory.Clock.UtcNow.UtcDateTime, request.PhotoId is { } photoId ? PhotoId.Create(photoId).Value : null);
         database.Dishes.Add(dish);
         database.Ingredients.AddRange(request.Ingredients!.Select(ingredient =>
             new Ingredient(dish.Id, ProductId.Create(ingredient!.ProductId).Value, Grams.Create(ingredient.WeightGrams).Value)));
         await database.SaveChangesAsync(Cancellation);
         return new DishDto(dish.Id.Value, dish.Name.Value, dish.CategoryId.Value, dish.BaseId.Value,
-            dish.Yield.Value, dish.PhotoId?.Value, dish.AuthorId, dish.LastEditorId, dish.ModifiedAt);
+            dish.Yield.Value, dish.PhotoId?.Value, dish.ModifiedAt);
     }
 
     internal static async Task<DishDetailsDto> GetDishAsync(HttpClient client, Guid dishId)

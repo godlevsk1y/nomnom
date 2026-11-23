@@ -21,7 +21,7 @@ public sealed class CreateDishHandler(IDishesRepository dishes, IValidator<Creat
 
         var input = DishInput.FromValidated(command.Request);
         var dish = Dish.Create(input.Name, input.CategoryId, input.BaseId, input.Yield,
-            command.AccountId, clock.GetUtcNow().UtcDateTime, input.PhotoId);
+            clock.GetUtcNow().UtcDateTime, input.PhotoId);
         var ingredients = DishInput.CreateIngredients(dish.Id, command.Request);
         if (ingredients.IsFailure)
         {

@@ -34,7 +34,7 @@ public sealed class UpdateDishHandler(IDishesRepository dishes, IValidator<Updat
 
         var saved = await dishes.UpdateActiveAsync(ingredients.Value, dish =>
             dish.Edit(input.Name, input.CategoryId, input.BaseId, input.Yield,
-                command.AccountId, clock.GetUtcNow().UtcDateTime,
+                clock.GetUtcNow().UtcDateTime,
                 command.Request.RemovePhoto ? null : input.PhotoId ?? dish.PhotoId), cancellationToken);
         return saved.IsFailure ? saved.Error : DishInput.ToDto(saved.Value);
     }
