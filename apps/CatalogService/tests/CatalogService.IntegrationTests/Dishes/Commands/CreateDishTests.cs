@@ -14,10 +14,10 @@ public sealed class CreateDishTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Chef_creates_dish_with_a_photo_id_and_ingredients()
+    public async Task Manager_creates_dish_with_a_photo_id_and_ingredients()
     {
         var product = await SeedProductAsync(factory, "Рис");
-        factory.AuthService.Role = "Chef";
+        factory.AuthService.Role = "Manager";
         var photoId = Guid.NewGuid();
 
         using var response = await _client.PostAsJsonAsync("/dishes",
@@ -37,7 +37,7 @@ public sealed class CreateDishTests(CatalogServiceTestWebFactory factory)
     {
         var product = await SeedProductAsync(factory, "Рис");
         var deletedProduct = await SeedProductAsync(factory, "Мука", deleted: true);
-        factory.AuthService.Role = "Chef";
+        factory.AuthService.Role = "Manager";
         var form = DishRequest(product.Id);
         (SaveDishRequest Request, string Error)[] invalidForms =
         [

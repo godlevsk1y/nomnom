@@ -12,8 +12,9 @@ public sealed class ListDishTagsTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Manager_can_read_predefined_categories_and_bases()
+    public async Task Chef_can_read_predefined_categories_and_bases()
     {
+        factory.AuthService.Role = "Chef";
         using var response = await _client.GetAsync("/dishes/tags", Cancellation);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);

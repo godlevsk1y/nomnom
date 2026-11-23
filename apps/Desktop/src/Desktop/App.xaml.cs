@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using AuthService.Contracts.Accounts;
 using AuthService.Contracts.Sessions;
 using Desktop.Services.Authentication;
+using Desktop.Services.Files;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Authentication;
 using Desktop.ViewModels.Main;
@@ -17,6 +18,7 @@ public partial class App : Application
 {
     private readonly HttpClient _authHttpClient = CreateHttpClient("http://localhost/api/auth/");
     private readonly HttpClient _catalogHttpClient = CreateHttpClient("http://localhost/api/catalog/");
+    private readonly HttpClient _fileHttpClient = CreateHttpClient("http://localhost/api/file/");
 
     private readonly AuthApiClient _authApi;
     private readonly AccountSessionService _sessions;
@@ -57,7 +59,8 @@ public partial class App : Application
 
     private void ShowMain(string token, Guid accountId, string firstName, string lastName, string role) =>
         ShowWindow(new MainWindow(new MainWindowViewModel(
-            _sessions, _authApi, _catalogHttpClient, token, accountId, firstName, lastName, role)));
+            _sessions, _authApi, _catalogHttpClient, token, accountId, firstName, lastName, role),
+            new FileApiClient(_fileHttpClient)));
 
     private static HttpClient CreateHttpClient(string baseAddress) => new(new HttpClientHandler
     {
@@ -82,6 +85,7 @@ public partial class App : Application
     {
         _authHttpClient.Dispose();
         _catalogHttpClient.Dispose();
+        _fileHttpClient.Dispose();
         base.OnExit(e);
     }
 }

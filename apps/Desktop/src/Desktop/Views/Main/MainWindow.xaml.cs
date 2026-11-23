@@ -1,10 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
 using Desktop.Services.Catalog;
+using Desktop.Services.Files;
 using Desktop.ViewModels.Accounts;
+using Desktop.ViewModels.Dishes;
 using Desktop.ViewModels.Main;
 using Desktop.ViewModels.Products;
 using Desktop.Views.Accounts;
+using Desktop.Views.Dishes;
 using Desktop.Views.Products;
 
 namespace Desktop.Views.Main;
@@ -17,12 +20,13 @@ public partial class MainWindow : Window
     private ProductsViewModel? _products;
     private AccountManagementViewModel? _accounts;
 
-    internal MainWindow(MainWindowViewModel viewModel)
+    internal MainWindow(MainWindowViewModel viewModel, FileApiClient files)
     {
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
         _catalog = _viewModel.CreateCatalog(_windowClosed.Token, EndSession);
+        DishesTab.Content = new DishesView(new DishesViewModel(_catalog, _windowClosed.Token), files, _windowClosed.Token);
         UpdateTabs();
 
         _viewModel.PropertyChanged += (_, e) =>

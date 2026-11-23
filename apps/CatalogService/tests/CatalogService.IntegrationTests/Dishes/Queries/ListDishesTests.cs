@@ -36,18 +36,16 @@ public sealed class ListDishesTests(CatalogServiceTestWebFactory factory)
     }
 
     [Fact]
-    public async Task Manager_can_browse_but_cannot_write_and_anonymous_requests_are_rejected()
+    public async Task Chef_cannot_write_after_role_change_and_anonymous_requests_are_rejected()
     {
         var product = await SeedProductAsync(factory, "Рис");
         var form = DishRequest(product.Id);
-        factory.AuthService.Role = "Chef";
         var dish = await SeedDishAsync(factory, form);
-        factory.AuthService.Role = "Manager";
-
         using var list = await _client.GetAsync("/dishes", Cancellation);
         list.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadAsync<DishDto[]>(list)).Should().ContainSingle(item => item.Id == dish.Id);
 
+        factory.AuthService.Role = "Chef";
         using var create = await _client.PostAsJsonAsync("/dishes", form, Cancellation);
         using var update = await _client.PutAsJsonAsync($"/dishes/{dish.Id}", form, Cancellation);
         using var delete = await _client.DeleteAsync($"/dishes/{dish.Id}", Cancellation);

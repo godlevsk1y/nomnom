@@ -43,7 +43,7 @@ public sealed class UpdateDishTests(CatalogServiceTestWebFactory factory)
     {
         var first = await SeedProductAsync(factory, "Рис");
         var second = await SeedProductAsync(factory, "Курица");
-        factory.AuthService.Role = "Chef";
+        factory.AuthService.Role = "Manager";
         var originalPhoto = Guid.NewGuid();
         var usedPhoto = Guid.NewGuid();
         var dish = await SeedDishAsync(factory, DishRequest(first.Id, originalPhoto));
@@ -67,7 +67,7 @@ public sealed class UpdateDishTests(CatalogServiceTestWebFactory factory)
         var replacementId = Guid.NewGuid();
         var form = DishRequest(product.Id);
         var dish = await SeedDishAsync(factory, form with { PhotoId = photoId });
-        factory.AuthService.Role = "Chef";
+        factory.AuthService.Role = "Manager";
 
         using var kept = await _client.PutAsJsonAsync($"/dishes/{dish.Id}", form, Cancellation);
         var afterKeep = await GetDishAsync(_client, dish.Id);

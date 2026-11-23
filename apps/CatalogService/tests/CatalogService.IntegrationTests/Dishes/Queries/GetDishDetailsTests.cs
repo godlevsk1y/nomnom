@@ -15,14 +15,17 @@ public sealed class GetDishDetailsTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Manager_reads_dish_ingredients_and_current_nutrition()
+    public async Task Chef_reads_dish_ingredients_and_current_nutrition()
     {
         var product = await SeedProductAsync(factory, "Рис");
         var created = await SeedDishAsync(factory, DishRequest(product.Id));
 
+        factory.AuthService.Role = "Chef";
         var dish = await GetDishAsync(_client, created.Id);
+        factory.AuthService.Role = "Manager";
         using var updated = await _client.PutAsJsonAsync($"/products/{product.Id}",
             new SaveProductRequest(product.Name, 10m, 0m, 0m), Cancellation);
+        factory.AuthService.Role = "Chef";
         var reread = await GetDishAsync(_client, created.Id);
 
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -99,7 +102,7 @@ public sealed class GetDishDetailsTests(CatalogServiceTestWebFactory factory)
         var first = DishRequest(product.Id) with { YieldGrams = 50m, Ingredients = [new(product.Id, 100m)] };
         var second = first with { YieldGrams = 200m, Ingredients = [new(product.Id, 300m)] };
         var created = await SeedDishAsync(factory, first);
-        factory.AuthService.Role = "Chef";
+        factory.AuthService.Role = "Manager";
         var reads = new List<DishDetailsDto>();
 
         for (var index = 0; index < 8; index++)
