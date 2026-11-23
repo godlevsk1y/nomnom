@@ -1,0 +1,187 @@
+using System.Collections.ObjectModel;
+using System.Net;
+using CatalogService.Contracts.Dishes;
+using CatalogService.Contracts.Products;
+using Desktop.Services.Catalog;
+using Desktop.Services.Http;
+using Desktop.ViewModels.Common;
+
+namespace Desktop.ViewModels.Dishes;
+
+internal sealed class DishEditorViewModel(CatalogApiClient api, CancellationToken windowClosed) : OperationViewModel
+{
+    public string Name { get; set; } = string.Empty;
+    public string Yield { get; set; } = string.Empty;
+    public DishTagDto? Category { get; set; }
+    public DishTagDto? Base { get; set; }
+
+    public ProductDto? Product
+    {
+        get;
+        set => Change(ref field, value);
+    }
+
+    public string Weight
+    {
+        get;
+        set => Change(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<DishTagDto> Categories
+    {
+        get;
+        private set => Change(ref field, value);
+    } = [];
+
+    public IReadOnlyList<DishTagDto> Bases
+    {
+        get;
+        private set => Change(ref field, value);
+    } = [];
+
+    public IReadOnlyList<ProductDto> Products
+    {
+        get;
+        private set => Change(ref field, value);
+    } = [];
+
+    public ObservableCollection<IngredientDto> Ingredients { get; } = [];
+
+    public bool CanLoad
+    {
+        get;
+        private set => Change(ref field, value);
+    } = true;
+
+    public bool CanSave
+    {
+        get;
+        private set => Change(ref field, value);
+    }
+
+    public bool CanCopy
+    {
+        get;
+        private set => Change(ref field, value);
+    }
+
+    public Task LoadAsync()
+    {
+        if (!CanLoad)
+            return Task.CompletedTask;
+
+        return RunRequestAsync<bool>(async () =>
+        {
+            var tags = await api.ListDishTagsAsync();
+            var products = await api.ListProductsAsync(string.Empty);
+            if (!CanLoad)
+                return false;
+
+            Categories = tags.Categories;
+            Bases = tags.Bases;
+            Products = products;
+            CanLoad = false;
+            CanSave = true;
+            if (products.Length == 0)
+                Message = "Каталог продуктов пуст. Добавьте продукт перед созданием блюда.";
+
+            return true;
+        });
+    }
+
+    public void AddIngredient()
+    {
+        if (Product is not { } product)
+            Message = "Выберите продукт.";
+        else if (Ingredients.Any(ingredient => ingredient.ProductId == product.Id))
+            Message = "Этот продукт уже есть в составе.";
+        else if (!AmountInput.TryParse(Weight, out var weight) || weight <= 0)
+            Message = "Укажите вес больше нуля с точностью до сотых грамма.";
+        else
+        {
+            Ingredients.Add(new IngredientDto(product.Id, product.Name, weight));
+            Product = null;
+            Weight = string.Empty;
+            Message = string.Empty;
+        }
+    }
+
+    public void RemoveIngredient(IngredientDto ingredient)
+    {
+        Ingredients.Remove(ingredient);
+        if (CanSave)
+            Message = string.Empty;
+    }
+
+    public void RevokeAccess()
+    {
+        CanLoad = false;
+        CanSave = false;
+        CanCopy = true;
+        Message = "Недостаточно прав для сохранения блюда. Данные доступны для копирования.";
+    }
+
+    public Task<DishDto?> SaveAsync()
+    {
+        if (!CanSave)
+            return Task.FromResult<DishDto?>(null);
+
+        return RunRequestAsync<DishDto>(async () =>
+        {
+            if (GetRequest() is not { } request)
+                return null;
+
+            try
+            {
+                return await api.CreateDishAsync(request);
+            }
+            catch (ApiException exception) when (exception.OutcomeUnconfirmed)
+            {
+                Message = "Сохранение блюда не подтверждено. Проверьте список перед повторной попыткой.";
+                return null;
+            }
+        });
+    }
+
+    private Task<T?> RunRequestAsync<T>(Func<Task<T?>> request)
+    {
+        if (windowClosed.IsCancellationRequested)
+            return Task.FromResult<T?>(default);
+
+        return RunAsync<T>(async () =>
+        {
+            try
+            {
+                return await request();
+            }
+            catch (OperationCanceledException) when (windowClosed.IsCancellationRequested)
+            {
+                return default;
+            }
+            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            {
+                RevokeAccess();
+                return default;
+            }
+        });
+    }
+
+    private SaveDishRequest? GetRequest()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+            Message = "Укажите название блюда.";
+        else if (Category is not { } category)
+            Message = "Выберите категорию.";
+        else if (Base is not { } baseTag)
+            Message = "Выберите основу.";
+        else if (!AmountInput.TryParse(Yield, out var yield) || yield <= 0)
+            Message = "Укажите выход больше нуля с точностью до сотых грамма.";
+        else if (Ingredients.Count == 0)
+            Message = "Добавьте хотя бы один ингредиент.";
+        else
+            return new SaveDishRequest(Name, category.Id, baseTag.Id, yield, null,
+                Ingredients.Select(ingredient => new SaveIngredientRequest(ingredient.ProductId, ingredient.WeightGrams)).ToArray());
+
+        return null;
+    }
+}
