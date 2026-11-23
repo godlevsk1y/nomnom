@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using CatalogService.Contracts.Dishes;
+using Desktop.ViewModels.Common;
 using Desktop.ViewModels.Dishes;
 
 namespace Desktop.Views.Dishes;
@@ -19,7 +19,7 @@ public partial class DishDialog : Window
         DataContext = viewModel;
     }
 
-    internal DishDto? CreatedDish { get; private set; }
+    internal DishDto? SavedDish { get; private set; }
 
     private async void Load_Click(object sender, RoutedEventArgs e) =>
         await _viewModel.LoadAsync();
@@ -54,9 +54,8 @@ public partial class DishDialog : Window
             $"Основа: {_viewModel.Base?.Name}",
             "Состав"
         };
-        var culture = CultureInfo.GetCultureInfo("ru-RU");
         lines.AddRange(_viewModel.Ingredients.Select(ingredient =>
-            $"{ingredient.ProductName}: {ingredient.WeightGrams.ToString("0.##", culture)} г"));
+            $"{ingredient.ProductName}: {AmountInput.Format(ingredient.WeightGrams)} г"));
         if (_viewModel.Product is not null || _viewModel.Weight.Length > 0)
             lines.Add($"Ингредиент в строке ввода: {_viewModel.Product?.Name}, вес в граммах: {_viewModel.Weight}");
 
@@ -67,14 +66,14 @@ public partial class DishDialog : Window
         catch (ExternalException)
         {
             MessageBox.Show(this, "Не удалось скопировать данные. Повторите попытку.",
-                "Создание блюда", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
     private async void Submit_Click(object sender, RoutedEventArgs e)
     {
-        CreatedDish = await _viewModel.SaveAsync();
-        if (CreatedDish is not null && IsVisible)
+        SavedDish = await _viewModel.SaveAsync();
+        if (SavedDish is not null && IsVisible)
             DialogResult = true;
     }
 

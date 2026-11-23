@@ -61,11 +61,22 @@ internal sealed class CatalogApiClient(
     {
         using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Post, "dishes", token);
         request.Content = JsonContent.Create(dish);
-        var created = await SendAsync<DishDto>(request, HttpStatusCode.Created);
-        if (!IsValidDish(created))
-            throw new ApiException(InvalidResponse);
+        return await ReadDishAsync(request, HttpStatusCode.Created);
+    }
 
-        return created;
+    public async Task<DishDto> UpdateDishAsync(Guid id, SaveDishRequest dish)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Put, $"dishes/{id}", token);
+        request.Content = JsonContent.Create(dish);
+        return await ReadDishAsync(request, HttpStatusCode.OK, id);
+    }
+
+    public async Task DeleteDishAsync(Guid id)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Delete, $"dishes/{id}", token);
+        var result = await SendAsync<DeleteDishResponse>(request, HttpStatusCode.OK);
+        if (result.Id != id || !result.Deleted)
+            throw new ApiException(InvalidResponse);
     }
 
     public async Task<ProductDto[]> ListProductsAsync(string search)
@@ -105,6 +116,16 @@ internal sealed class CatalogApiClient(
         var result = await SendAsync<DeleteProductResponse>(request, HttpStatusCode.OK);
         if (result.Id != id || !result.Deleted)
             throw new ApiException(InvalidResponse);
+    }
+
+    private async Task<DishDto> ReadDishAsync(
+        HttpRequestMessage request, HttpStatusCode status, Guid? expectedId = null)
+    {
+        var dish = await SendAsync<DishDto>(request, status);
+        if (!IsValidDish(dish) || (expectedId.HasValue && dish.Id != expectedId.Value))
+            throw new ApiException(InvalidResponse);
+
+        return dish;
     }
 
     private async Task<ProductDto> ReadProductAsync(

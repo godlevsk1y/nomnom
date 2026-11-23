@@ -1,7 +1,7 @@
 <Window x:Class="Desktop.Views.Dishes.DishDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Создание блюда" Language="ru-RU" Width="670" Height="750"
+        Title="{Binding Title}" Language="ru-RU" Width="670" Height="750"
         MinWidth="540" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Loaded="Load_Click" Style="{StaticResource NomNomWindow}">
     <Window.Resources>
@@ -20,14 +20,14 @@
                 <Button Content="Копировать данные" Click="Copy_Click" Style="{StaticResource TextButton}"
                         Visibility="{Binding CanCopy, Converter={StaticResource BooleanToVisibility}}" />
                 <Button Content="Закрыть" IsCancel="True" Style="{StaticResource TextButton}" Margin="8,0" />
-                <Button Content="Создать" Click="Submit_Click"
+                <Button Content="{Binding SaveLabel}" Click="Submit_Click"
                         IsEnabled="{Binding CanSave}" Style="{StaticResource FilledButton}" />
             </StackPanel>
         </StackPanel>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel IsEnabled="{Binding IsReady}" Margin="0,0,8,0">
-                <TextBlock Text="Создание блюда" Style="{StaticResource PageTitle}" FontSize="26" Margin="0,0,0,12" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="26" Margin="0,0,0,12" />
                 <Label x:Name="NameLabel" Content="_Название блюда" Target="{Binding ElementName=NameInput}"
                        Style="{StaticResource FieldLabel}" />
                 <TextBox x:Name="NameInput" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"

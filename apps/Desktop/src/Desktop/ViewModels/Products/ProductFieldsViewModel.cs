@@ -1,4 +1,3 @@
-using System.Globalization;
 using CatalogService.Contracts.Products;
 using Desktop.ViewModels.Common;
 
@@ -7,9 +6,9 @@ namespace Desktop.ViewModels.Products;
 internal sealed class ProductFieldsViewModel(ProductDto? product = null)
 {
     public string Name { get; set; } = product?.Name ?? string.Empty;
-    public string Protein { get; set; } = FormatAmount(product?.Protein);
-    public string Fat { get; set; } = FormatAmount(product?.Fat);
-    public string Carbohydrates { get; set; } = FormatAmount(product?.Carbohydrates);
+    public string Protein { get; set; } = AmountInput.Format(product?.Protein);
+    public string Fat { get; set; } = AmountInput.Format(product?.Fat);
+    public string Carbohydrates { get; set; } = AmountInput.Format(product?.Carbohydrates);
 
     public SaveProductRequest? ToRequest()
     {
@@ -21,7 +20,4 @@ internal sealed class ProductFieldsViewModel(ProductDto? product = null)
 
         return new SaveProductRequest(Name, protein, fat, carbohydrates);
     }
-
-    private static string FormatAmount(decimal? amount) =>
-        amount?.ToString("0.##", CultureInfo.GetCultureInfo("ru-RU")) ?? string.Empty;
 }

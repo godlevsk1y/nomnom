@@ -4,6 +4,9 @@ namespace Desktop.ViewModels.Common;
 
 internal static class AmountInput
 {
+    public static string Format(decimal? amount) =>
+        amount?.ToString("0.##", CultureInfo.GetCultureInfo("ru-RU")) ?? string.Empty;
+
     public static bool TryParse(string input, out decimal amount)
     {
         var text = input.Trim().Replace(',', '.');

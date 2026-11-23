@@ -47,21 +47,42 @@ public partial class DishesView : UserControl
             await _viewModel.SelectAsync(dish);
     }
 
-    private async void Create_Click(object sender, RoutedEventArgs e)
+    private async void Create_Click(object sender, RoutedEventArgs e) =>
+        await ShowEditorAsync(null);
+
+    private async void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.OpenEditor() is not { } editor)
+        if (_viewModel.Details is { } dish)
+            await ShowEditorAsync(dish);
+    }
+
+    private async Task ShowEditorAsync(DishDetailsDto? dish)
+    {
+        if (_viewModel.OpenEditor(dish) is not { } editor)
             return;
 
         var dialog = new DishDialog(editor) { Owner = Window.GetWindow(this) };
         try
         {
-            if (dialog.ShowDialog() == true && dialog.CreatedDish is { } dish && IsVisible)
-                await _viewModel.RefreshAfterCreationAsync(dish);
+            if (dialog.ShowDialog() == true && dialog.SavedDish is { } saved && IsVisible)
+                await _viewModel.RefreshAfterSaveAsync(saved, isNew: dish is null);
         }
         finally
         {
             _viewModel.CloseEditor();
         }
+    }
+
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Details is not { } dish)
+            return;
+
+        var answer = MessageBox.Show(Window.GetWindow(this), $"Удалить блюдо «{dish.Name}»?",
+            "Удаление блюда", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+
+        if (answer == MessageBoxResult.Yes)
+            await _viewModel.DeleteAsync(dish);
     }
 
     private async void Retry_Click(object sender, RoutedEventArgs e) =>
