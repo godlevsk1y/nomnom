@@ -107,6 +107,12 @@
                             <DataTemplate>
                                 <StackPanel MaxWidth="640" HorizontalAlignment="Stretch">
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource PageTitle}" Margin="0,0,0,12" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12"
+                                                Visibility="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibility}}"
+                                                IsEnabled="{Binding DataContext.IsReady, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Button Content="Редактировать" Click="Edit_Click" Style="{StaticResource OutlinedButton}" />
+                                        <Button Content="Удалить" Click="Delete_Click" Margin="8,0,0,0" Style="{StaticResource TextButton}" />
+                                    </StackPanel>
                                     <Border Height="300" Background="{StaticResource PhotoPlaceholderBrush}">
                                         <Image Stretch="Uniform" Loaded="Photo_Loaded"
                                                DataContextChanged="Photo_DataContextChanged" />

@@ -10,7 +10,7 @@ internal sealed class DishesViewModel(CatalogApiClient api, CancellationToken wi
     private bool _loadStarted;
     private bool _searchPending;
     private DishDto? _selectedDish;
-    private Guid? _createdDishId;
+    private Guid? _savedDishId;
     private DishEditorViewModel? _editor;
 
     public string Search { get; set; } = string.Empty;
@@ -60,22 +60,57 @@ internal sealed class DishesViewModel(CatalogApiClient api, CancellationToken wi
             _editor?.RevokeAccess();
     }
 
-    public DishEditorViewModel? OpenEditor()
+    public DishEditorViewModel? OpenEditor(DishDetailsDto? dish)
     {
         if (!CanManage || !IsReady || windowClosed.IsCancellationRequested)
             return null;
 
-        return _editor = new DishEditorViewModel(api, windowClosed);
+        return _editor = new DishEditorViewModel(api, windowClosed, dish);
     }
 
     public void CloseEditor() => _editor = null;
 
-    public async Task RefreshAfterCreationAsync(DishDto dish)
+    public async Task RefreshAfterSaveAsync(DishDto dish, bool isNew)
     {
-        _createdDishId = dish.Id;
+        _savedDishId = dish.Id;
         await SearchAsync();
         if (!windowClosed.IsCancellationRequested)
-            Message = $"Блюдо создано. {Message}".TrimEnd();
+        {
+            var savedMessage = isNew ? "Блюдо создано." : "Изменения сохранены.";
+            Message = $"{savedMessage} {Message}".TrimEnd();
+        }
+    }
+
+    public Task DeleteAsync(DishDto dish)
+    {
+        if (!CanManage || windowClosed.IsCancellationRequested)
+            return Task.CompletedTask;
+
+        return RunAsync<bool>(async () =>
+        {
+            try
+            {
+                await api.DeleteDishAsync(dish.Id);
+            }
+            catch (Exception exception) when (
+                windowClosed.IsCancellationRequested && exception is OperationCanceledException or ApiException)
+            {
+                return false;
+            }
+            catch (ApiException exception) when (exception.OutcomeUnconfirmed)
+            {
+                Message = "Удаление блюда не подтверждено. Проверьте список перед повторной попыткой.";
+                return false;
+            }
+
+            Back();
+            Dishes = Dishes.Where(row => row.Id != dish.Id).ToArray();
+            await RefreshDishesAsync();
+            if (!windowClosed.IsCancellationRequested)
+                Message = $"Блюдо удалено. {Message}".TrimEnd();
+
+            return true;
+        });
     }
 
     public Task LoadAsync()
@@ -89,41 +124,48 @@ internal sealed class DishesViewModel(CatalogApiClient api, CancellationToken wi
 
     public Task SearchAsync()
     {
-        if (!_loadStarted || IsDetailsOpen || windowClosed.IsCancellationRequested)
+        if (!_loadStarted || (IsDetailsOpen && _savedDishId is null) || windowClosed.IsCancellationRequested)
             return Task.CompletedTask;
 
         _searchPending = true;
-        return RunAsync<bool>(async () =>
-        {
-            do
-            {
-                _searchPending = false;
-                EmptyMessage = string.Empty;
-                if (!await ReadAsync(ReadDishesAsync) && !_searchPending && !windowClosed.IsCancellationRequested)
-                    Dishes = [];
-            } while (_searchPending && !windowClosed.IsCancellationRequested);
-
-            if (!CanRetry && !windowClosed.IsCancellationRequested && _createdDishId is { } id)
-            {
-                _createdDishId = null;
-                if (Dishes.FirstOrDefault(dish => dish.Id == id) is { } dish)
-                    await ReadAsync(() => ReadDishAsync(dish));
-            }
-
-            return true;
-        });
+        return RunAsync<bool>(RefreshDishesAsync);
     }
 
     public Task SelectAsync(DishDto dish) => RunAsync(() => ReadAsync(() => ReadDishAsync(dish)));
 
-    public Task RetryAsync() => _selectedDish is { } dish ? SelectAsync(dish) : SearchAsync();
+    public Task RetryAsync() => _selectedDish is { } dish && _savedDishId is null
+        ? SelectAsync(dish)
+        : SearchAsync();
 
     public void Back()
     {
+        _savedDishId = null;
         Details = null;
         Message = string.Empty;
         CanRetry = false;
         Change(ref _selectedDish, null, nameof(IsDetailsOpen));
+    }
+
+    private async Task<bool> RefreshDishesAsync()
+    {
+        do
+        {
+            _searchPending = false;
+            EmptyMessage = string.Empty;
+            if (!await ReadAsync(ReadDishesAsync) && !IsDetailsOpen && !_searchPending && !windowClosed.IsCancellationRequested)
+                Dishes = [];
+        } while (_searchPending && !windowClosed.IsCancellationRequested);
+
+        if (!CanRetry && !windowClosed.IsCancellationRequested && _savedDishId is { } id)
+        {
+            _savedDishId = null;
+            if (Dishes.FirstOrDefault(dish => dish.Id == id) is { } dish)
+                await ReadAsync(() => ReadDishAsync(dish));
+            else if (IsDetailsOpen)
+                Back();
+        }
+
+        return true;
     }
 
     private async Task ReadDishAsync(DishDto dish)

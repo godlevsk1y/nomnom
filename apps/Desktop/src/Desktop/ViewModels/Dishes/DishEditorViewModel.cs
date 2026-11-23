@@ -8,12 +8,25 @@ using Desktop.ViewModels.Common;
 
 namespace Desktop.ViewModels.Dishes;
 
-internal sealed class DishEditorViewModel(CatalogApiClient api, CancellationToken windowClosed) : OperationViewModel
+internal sealed class DishEditorViewModel(
+    CatalogApiClient api, CancellationToken windowClosed, DishDetailsDto? dish) : OperationViewModel
 {
-    public string Name { get; set; } = string.Empty;
-    public string Yield { get; set; } = string.Empty;
-    public DishTagDto? Category { get; set; }
-    public DishTagDto? Base { get; set; }
+    public string Title => dish is null ? "Создание блюда" : "Редактирование блюда";
+    public string SaveLabel => dish is null ? "Создать" : "Сохранить";
+    public string Name { get; set; } = dish?.Name ?? string.Empty;
+    public string Yield { get; set; } = AmountInput.Format(dish?.YieldGrams);
+
+    public DishTagDto? Category
+    {
+        get;
+        set => Change(ref field, value);
+    }
+
+    public DishTagDto? Base
+    {
+        get;
+        set => Change(ref field, value);
+    }
 
     public ProductDto? Product
     {
@@ -45,7 +58,7 @@ internal sealed class DishEditorViewModel(CatalogApiClient api, CancellationToke
         private set => Change(ref field, value);
     } = [];
 
-    public ObservableCollection<IngredientDto> Ingredients { get; } = [];
+    public ObservableCollection<IngredientDto> Ingredients { get; } = dish is null ? [] : new(dish.Ingredients);
 
     public bool CanLoad
     {
@@ -79,10 +92,16 @@ internal sealed class DishEditorViewModel(CatalogApiClient api, CancellationToke
 
             Categories = tags.Categories;
             Bases = tags.Bases;
+            if (dish is not null)
+            {
+                Category = Categories.FirstOrDefault(category => category.Id == dish.CategoryId);
+                Base = Bases.FirstOrDefault(baseTag => baseTag.Id == dish.BaseId);
+            }
+
             Products = products;
             CanLoad = false;
             CanSave = true;
-            if (products.Length == 0)
+            if (dish is null && products.Length == 0)
                 Message = "Каталог продуктов пуст. Добавьте продукт перед созданием блюда.";
 
             return true;
@@ -133,7 +152,9 @@ internal sealed class DishEditorViewModel(CatalogApiClient api, CancellationToke
 
             try
             {
-                return await api.CreateDishAsync(request);
+                return dish is null
+                    ? await api.CreateDishAsync(request)
+                    : await api.UpdateDishAsync(dish.Id, request);
             }
             catch (ApiException exception) when (exception.OutcomeUnconfirmed)
             {
