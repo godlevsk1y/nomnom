@@ -20,5 +20,5 @@ internal sealed record DishInput(CatalogName Name, CategoryId CategoryId, BaseId
 
     internal static DishDto ToDto(Dish dish) => new(
         dish.Id.Value, dish.Name.Value, dish.CategoryId.Value, dish.BaseId.Value, dish.Yield.Value,
-        dish.PhotoId?.Value, dish.AuthorId, dish.LastEditorId, dish.ModifiedAt);
+        dish.PhotoId?.Value, dish.ModifiedAt);
 }

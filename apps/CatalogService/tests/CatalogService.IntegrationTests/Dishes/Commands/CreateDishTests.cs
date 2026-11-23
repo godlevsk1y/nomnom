@@ -27,8 +27,7 @@ public sealed class CreateDishTests(CatalogServiceTestWebFactory factory)
         var dish = await ReadAsync<DishDto>(response);
         dish.Name.Should().Be("Рисовая каша");
         dish.PhotoId.Should().Be(photoId);
-        dish.AuthorId.Should().NotBeNull();
-        dish.LastEditorId.Should().Be(dish.AuthorId);
+        dish.ModifiedAt.Should().Be(factory.Clock.UtcNow.UtcDateTime);
         response.Headers.Location!.ToString().Should().Be($"/dishes/{dish.Id}");
     }
 

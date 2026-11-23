@@ -21,9 +21,6 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
             .HasColumnName("id")
             .ValueGeneratedNever();
 
-        builder.Property<long>("CreationOrder").HasColumnName("creation_order").UseIdentityAlwaysColumn();
-        builder.Property(dish => dish.AuthorId).HasColumnName("author_id");
-        builder.Property(dish => dish.LastEditorId).HasColumnName("last_editor_id");
         builder.Property(dish => dish.ModifiedAt).HasColumnName("modified_at");
         builder.Property(dish => dish.DeletedAt).HasColumnName("deleted_at");
 

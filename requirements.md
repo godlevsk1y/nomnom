@@ -55,10 +55,11 @@ NomNom stores a catalog of dishes, their ingredient lists, photos, and recipes. 
 - Registration stores and returns the login in lowercase.
 - Administrators can change an Account's login after registration.
 - Administrative login changes use the same validation and normalization rules as registration.
-- Renaming preserves the Account identity, authorship, and sessions; subsequent sign-in requires the new login.
-- The previous login becomes available immediately after a successful rename, without transferring the original Account's data or authorship.
+- Renaming preserves the Account identity and sessions. Subsequent sign-in requires the new login.
+- The previous login becomes available immediately after a successful rename.
+- Account data stays with the same Account.
 - A deleted Account reserves its login until permanent deletion.
-- After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
+- After permanent deletion, another Account may reuse the login.
 - The system creates an account only after all registration checks pass.
 - Registration accepts Chef (Шеф-повар) and Manager (Менеджер), with Chef as the default.
 - Registration through the API cannot assign Administrator (Администратор).
@@ -102,8 +103,8 @@ The server enforces current permissions independently of the interface; the [ses
 | Manager (Менеджер) | View, add, edit, delete | View, add, edit, delete | View only | Not allowed |
 | Chef (Шеф-повар) | View only | Not allowed | View only | Not allowed |
 
-Administrators and Managers can edit or delete any dish, regardless of its author.
-Administrators can edit or delete any recipe, regardless of its author.
+Administrators and Managers can edit or delete any dish.
+Administrators can edit or delete any recipe.
 Chefs can view the product names and weights in a dish's ingredient list.
 The owner confirmed exactly three roles: Administrator (Администратор), Manager (Менеджер), and Chef (Шеф-повар).
 Cook (Повар) is not a separate role or an alternative name.
@@ -135,10 +136,7 @@ This clarification supersedes the source documents' reference to the Cook role.
 - Administrators have no action to request early permanent deletion.
 - Delayed cleanup retains the deleted Account without enabling sign-in or restoration.
 - Permanent deletion removes the Account, its Profile, and its sign-in data.
-- Deleting a user account preserves the products, dishes, and recipes created or last edited by that user.
-- After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's or last editor's name or login.
-- After permanent deletion, preserved catalog records contain no personal data identifying the deleted author or last editor.
-- The system clears references to the permanently deleted Account asynchronously and preserves each record's last modification time.
+- Deleting an Account preserves catalog records and their last modification times.
 - The system rejects deletion or role changes that would leave no active Administrator account.
 - This protection also applies to concurrent requests and operator-driven role changes.
 - When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.

@@ -14,7 +14,7 @@ public sealed class UpdateDishTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Update_replaces_composition_and_preserves_authorship()
+    public async Task Update_replaces_composition_and_sets_modification_time()
     {
         var first = await SeedProductAsync(factory, "Рис");
         var second = await SeedProductAsync(factory, "Курица");
@@ -33,7 +33,6 @@ public sealed class UpdateDishTests(CatalogServiceTestWebFactory factory)
         var details = await GetDishAsync(_client, dish.Id);
         details.Name.Should().Be("Куриный суп");
         details.PhotoId.Should().BeNull();
-        details.AuthorId.Should().Be(dish.AuthorId);
         details.ModifiedAt.Should().Be(factory.Clock.UtcNow.UtcDateTime);
         details.Ingredients.Should().Equal(new IngredientDto(second.Id, "Курица", 50m));
     }

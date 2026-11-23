@@ -25,11 +25,7 @@ The backend has three microservices: Accounts, Catalog, and Photos.
 Accounts confirms session validity and the current role.
 Each microservice enforces permission rules for its own operations.
 If current access cannot be checked, the server temporarily rejects the request under the existing session requirements.
-Catalog derives the author and last editor from the Account confirmed by access validation, rather than trusting form fields.
-Catalog references Accounts by their stable identity, independently of reusable logins.
 Catalog determines which photo belongs to a dish, which photo to show, and when to hide it.
-When Account deletion removes an author's association with a catalog record, Catalog preserves the record without assigning another author.
-Catalog owns clearing that association; Accounts owns the Account deletion state.
 See the [initial ownership decision](adr/0007-initial-microservice-ownership.md) and the [service responsibility discussion](https://github.com/godlevsk1y/nomnom/issues/14).
 
 ## Cross-service interactions
@@ -41,11 +37,9 @@ Photo replacement and removal notifications use a message broker; the broker tec
 | Interaction | Required information and source | Timing and failure outcome |
 | --- | --- | --- |
 | Check access to an operation | Accounts confirms the Account identity, session validity, and current role; the executing microservice applies its permission rules. | Required before authorization. If current access cannot be checked, reject temporarily without ending the session. |
-| Display an author or last editor | Accounts supplies the referenced Account's current name or deleted state. Catalog owns the reference. | If access succeeds but author details are unavailable, show the available record with an explanation. A loading failure does not establish deletion. |
 | Store a new photo | Photos confirms storage and identifies the stored file. Catalog owns the association saved with the dish. | Attempt before saving the new association. Upload failure allows dish saving without the new photo; failed replacement preserves the previous photo. |
 | Clean up a replaced or explicitly removed photo | Catalog sends a notification through a message broker. Photos owns the file's deletion state and removal. | On notification processing, Photos soft-deletes the file and stops serving it, including through saved links. Permanent removal follows after at least 336 hours from file soft deletion. |
 | Serve a dish photo | Catalog determines the dish's current photo and its deletion visibility. Photos supplies the file's deletion state. Accounts confirms current access. | A former file remains accessible after replacement or explicit removal until Photos soft-deletes it. Dish deletion immediately hides the current photo. If required access or deletion state cannot be checked, return a temporary error. |
-| Clear deleted Account references | Accounts supplies the stable identity of the permanently deleted Account. Catalog clears matching author and last-editor references. | Asynchronous. Delayed processing never permits displaying the deleted user's name or transferring authorship. |
 | Permanently remove a deleted dish's photo | Catalog preserves the file identity and original dish soft-deletion time independently of the dish record. Photos performs file removal. | Asynchronous, after the minimum 336-hour retention period. Retry after recovery without resetting the original retention period. |
 | Clean up an unassociated upload | Catalog confirms the association state; Photos owns file cleanup. | Deferred. Postpone if Catalog is unavailable; coordinate with dish saving to avoid removing a referenced file. |
 
@@ -68,7 +62,7 @@ Apart from the selected broker for photo notifications, coordination, durable de
 
 Products, dishes, and recipes each support adding, editing, soft deletion, and viewing.
 
-## Catalog identity and authorship
+## Catalog identity and modification time
 
 Renaming or editing a product, dish, or recipe preserves its identity and existing references.
 Changing a product's nutrient values changes the same product referenced by existing ingredient lists.
@@ -80,15 +74,8 @@ Separate recipes may have identical names and preparation text, including recipe
 The system neither merges nor rejects dishes or recipes because their names or content match.
 The interface does not use record numbers to distinguish dishes or recipes with identical names.
 
-Each product, dish, and recipe has exactly one original author: the user who created it.
-Editing a record does not change its author.
-Authorship does not change role permissions.
-Permanent Account deletion may clear the author association without assigning another author.
-
-Each product, dish, and recipe records its last editor and last modification time.
-On creation, the last editor is the author.
-Each saved user edit updates the last editor and last modification time.
-The first version does not retain a history of all edits.
+For tracking changes, Catalog stores only the last modification time for each product, dish, and recipe.
+Creation and each saved edit set that time.
 
 ## Fields
 
@@ -171,8 +158,7 @@ Live search for products and recipes also remains undecided.
 The [catalog behavior discussion](https://github.com/godlevsk1y/nomnom/issues/15) tracks these remaining decisions.
 
 Dish, product, and recipe lists sort by name without regard to case.
-Records with the same name retain creation order, with earlier records first.
-Editing a record does not change its creation order.
+Dishes with the same name under case-insensitive comparison sort by dish ID.
 
 ## Empty results and unavailable data
 
@@ -181,13 +167,11 @@ When no records match, the client preserves the search text and selected filters
 After a loading failure, the client explains the error and offers a retry.
 If related data is unavailable, the client displays the available part of the record and explains what is unavailable.
 Unavailable nutritional values do not appear as zeroes; the nutrition calculation rules below still apply.
-If access validation succeeds but author details cannot be loaded, the client displays “Сведения об авторе недоступны” with the available record data.
-The client displays “Удалённый пользователь” only for confirmed Account deletion or an author association already cleared after deletion.
 
 ## Selecting dishes and recipes
 
-When selecting a dish, users see its name, category, base, yield, and author.
-When selecting a recipe, users see its name, linked dish, and author.
+When selecting a dish, users see its name, category, base, and yield.
+When selecting a recipe, users see its name and linked dish.
 Users can inspect a dish's ingredient list or a recipe's preparation text before selecting it.
 If all displayed information matches, separate records may look identical but remain independent.
 
@@ -384,9 +368,9 @@ Administrative responses never return passwords or password hashes.
 Administrative lists are paginated and search first name or last name, without searching login.
 Deleted Accounts are unavailable through administrative lists, direct reads, and edits; this work adds no deleted-Account filter.
 The [Account administration specification](https://github.com/godlevsk1y/nomnom/issues/68) defines the API contract, implementation details, and planned verification.
-Administrators and Managers can view, add, edit, and delete products and dishes, regardless of authorship.
+Administrators and Managers can view, add, edit, and delete products and dishes.
 Chefs can view dishes and their ingredient lists. The Products tab and standalone Product API are restricted to Administrators and Managers.
-All three roles can view recipes. Administrators can also add, edit, and delete recipes, regardless of authorship.
+All three roles can view recipes. Administrators can also add, edit, and delete recipes.
 The WPF work for product and dish management leaves the Recipes tab visible and empty for every role. Recipe browsing and management are deferred.
 Users of every role can edit their own Profile and change their own password under the same rules.
 
@@ -493,15 +477,16 @@ Processing order determines the result; simultaneous arrival does not guarantee 
 
 Administrators can change an Account's login after registration.
 Administrative login changes use the same validation and normalization rules as registration.
-Renaming preserves the Account identity, authorship, sessions, and original session deadlines.
+Renaming preserves the Account identity, sessions, and original session deadlines.
 Subsequent sign-in requires the new login.
-The previous login becomes available immediately after successful renaming, without transferring Account data or authorship.
+The previous login becomes available immediately after successful renaming.
+Account data stays with the same Account.
 The system trims surrounding login whitespace before validation during registration and sign-in.
 Registration stores and returns the login in lowercase.
 The [customer requirements](../requirements.md#registration-and-sign-in) define login length, allowed characters, and case-insensitive comparison.
 A deleted Account reserves its login until permanent deletion.
-After permanent deletion, another Account may reuse the login without inheriting the previous Account's authorship.
-See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md) for retention and authorship rules.
+After permanent deletion, another Account may reuse the login.
+See the [Account deletion decision](adr/0003-account-deletion-and-login-reuse.md) for retention and login reuse rules.
 
 ## Account lifecycle
 
@@ -522,18 +507,12 @@ Delayed cleanup retains the deleted Account without enabling sign-in or restorat
 Permanent deletion removes the Account, its Profile, and its sign-in data.
 Account retention and catalog retention have separate rules, although both periods currently last 14 days.
 
-Deleting a user account preserves the products, dishes, and recipes created or last edited by that user.
+Deleting an Account preserves catalog records and their last modification times.
 The system rejects deletion or role changes that would leave no active Administrator account.
 This protection also applies to concurrent requests and operator-driven role changes.
 If two remaining Administrators concurrently delete their own Accounts, at most one deletion succeeds.
 When deletion is rejected by this rule, the client explains that the last active Administrator cannot be deleted.
 Rejecting deletion alone does not end the Account's sessions.
-
-After soft or permanent deletion, the interface displays “Удалённый пользователь” instead of the author's or last editor's name or login.
-After permanent deletion, preserved catalog records contain no personal data identifying the deleted author or last editor.
-Catalog clears author and last-editor associations asynchronously after permanent Account deletion.
-While this processing is delayed, the interface still displays “Удалённый пользователь”.
-Clearing either association preserves the record and its last modification time, without assigning another author or last editor.
 
 ## Open decisions
 

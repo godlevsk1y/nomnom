@@ -14,7 +14,7 @@ public sealed class ListDishesTests(CatalogServiceTestWebFactory factory)
     private readonly HttpClient _client = factory.CreateSignedInClient();
 
     [Fact]
-    public async Task Search_and_selected_categories_apply_together_in_name_and_creation_order()
+    public async Task Search_and_selected_categories_apply_together_in_name_and_id_order()
     {
         var product = await SeedProductAsync(factory, "Рис");
         factory.AuthService.Role = "Chef";
@@ -31,8 +31,9 @@ public sealed class ListDishesTests(CatalogServiceTestWebFactory factory)
         using var response = await _client.GetAsync(url, Cancellation);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var sameNameIds = new[] { first.Id, second.Id }.Order();
         (await ReadAsync<DishDto[]>(response)).Select(dish => dish.Id)
-            .Should().Equal(alphabeticallyEarlier.Id, first.Id, second.Id);
+            .Should().Equal(sameNameIds.Prepend(alphabeticallyEarlier.Id));
     }
 
     [Fact]

@@ -27,13 +27,6 @@ Variants with different products or ingredient weights are separate dishes.
 **Dish photo**:
 An optional image belonging to one dish, never shared with another dish.
 
-**Author**:
-The user who created a product, dish, or recipe.
-Editing a record or deleting its author's Account never transfers authorship.
-
-**Last editor**:
-The user who most recently saved a product, dish, or recipe.
-
 **Administrator**:
 A user role with permission to manage all catalog content and Accounts of every role, including other Administrators.
 
