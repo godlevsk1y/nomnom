@@ -1,5 +1,6 @@
 using System.Globalization;
 using CatalogService.Contracts.Products;
+using Desktop.ViewModels.Common;
 
 namespace Desktop.ViewModels.Products;
 
@@ -12,8 +13,8 @@ internal sealed class ProductFieldsViewModel(ProductDto? product = null)
 
     public SaveProductRequest? ToRequest()
     {
-        if (!TryParseAmount(Protein, out var protein) || !TryParseAmount(Fat, out var fat) ||
-            !TryParseAmount(Carbohydrates, out var carbohydrates))
+        if (!AmountInput.TryParse(Protein, out var protein) || !AmountInput.TryParse(Fat, out var fat) ||
+            !AmountInput.TryParse(Carbohydrates, out var carbohydrates))
         {
             return null;
         }
@@ -23,12 +24,4 @@ internal sealed class ProductFieldsViewModel(ProductDto? product = null)
 
     private static string FormatAmount(decimal? amount) =>
         amount?.ToString("0.##", CultureInfo.GetCultureInfo("ru-RU")) ?? string.Empty;
-
-    private static bool TryParseAmount(string input, out decimal amount)
-    {
-        var text = input.Trim().Replace(',', '.');
-        var separator = text.IndexOf('.');
-        return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture, out amount) && (separator < 0 || text.Length - separator <= 3);
-    }
 }

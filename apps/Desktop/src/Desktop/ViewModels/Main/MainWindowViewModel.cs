@@ -31,7 +31,7 @@ internal sealed class MainWindowViewModel(
     } = role;
 
     public bool CanManageUsers => RoleCode == AccountRole.Administrator;
-    public bool CanBrowseProducts => RoleCode is AccountRole.Administrator or AccountRole.Manager;
+    public bool CanManageCatalog => RoleCode is AccountRole.Administrator or AccountRole.Manager;
 
     public AccountManagementViewModel CreateAccountManagement(CancellationToken windowClosed) =>
         new(api, token, accountId, windowClosed);

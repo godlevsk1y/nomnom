@@ -1,0 +1,101 @@
+<Window x:Class="Desktop.Views.Dishes.DishDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Создание блюда" Language="ru-RU" Width="670" Height="750"
+        MinWidth="540" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Loaded="Load_Click" Style="{StaticResource NomNomWindow}">
+    <Window.Resources>
+        <ResourceDictionary Source="DishTagDescriptions.xaml" />
+    </Window.Resources>
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Bottom">
+            <ProgressBar Style="{StaticResource OperationProgress}" />
+            <Border Style="{StaticResource OperationMessage}">
+                <ContentControl Content="{Binding Message}" ContentTemplate="{StaticResource StatusText}" Focusable="False" />
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0"
+                        IsEnabled="{Binding IsReady}">
+                <Button Content="Повторить загрузку" Click="Load_Click" Style="{StaticResource TextButton}"
+                        Visibility="{Binding CanLoad, Converter={StaticResource BooleanToVisibility}}" />
+                <Button Content="Копировать данные" Click="Copy_Click" Style="{StaticResource TextButton}"
+                        Visibility="{Binding CanCopy, Converter={StaticResource BooleanToVisibility}}" />
+                <Button Content="Закрыть" IsCancel="True" Style="{StaticResource TextButton}" Margin="8,0" />
+                <Button Content="Создать" Click="Submit_Click"
+                        IsEnabled="{Binding CanSave}" Style="{StaticResource FilledButton}" />
+            </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel IsEnabled="{Binding IsReady}" Margin="0,0,8,0">
+                <TextBlock Text="Создание блюда" Style="{StaticResource PageTitle}" FontSize="26" Margin="0,0,0,12" />
+                <Label x:Name="NameLabel" Content="_Название блюда" Target="{Binding ElementName=NameInput}"
+                       Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="NameInput" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource FormTextBox}" AutomationProperties.LabeledBy="{Binding ElementName=NameLabel}" />
+                <Label x:Name="YieldLabel" Content="_Выход, г" Target="{Binding ElementName=YieldInput}"
+                       Style="{StaticResource FieldLabel}" Margin="0,12,0,0" />
+                <TextBox x:Name="YieldInput" Text="{Binding Yield, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource FormTextBox}" AutomationProperties.LabeledBy="{Binding ElementName=YieldLabel}" />
+
+                <UniformGrid Columns="2" Margin="0,12,0,0">
+                    <StackPanel Margin="0,0,6,0">
+                        <Label x:Name="CategoryLabel" Content="_Категория" Target="{Binding ElementName=CategoryInput}"
+                               Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="CategoryInput" ItemsSource="{Binding Categories}" DisplayMemberPath="Name"
+                                  SelectedItem="{Binding Category, Mode=TwoWay}" SelectionChanged="Category_SelectionChanged"
+                                  Style="{StaticResource FormComboBox}" AutomationProperties.LabeledBy="{Binding ElementName=CategoryLabel}" />
+                        <TextBlock x:Name="CategoryDescription" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{StaticResource MutedForegroundBrush}" />
+                    </StackPanel>
+                    <StackPanel Margin="6,0,0,0">
+                        <Label x:Name="BaseLabel" Content="_Основа" Target="{Binding ElementName=BaseInput}"
+                               Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="BaseInput" ItemsSource="{Binding Bases}" DisplayMemberPath="Name"
+                                  SelectedItem="{Binding Base, Mode=TwoWay}" SelectionChanged="Base_SelectionChanged"
+                                  Style="{StaticResource FormComboBox}" AutomationProperties.LabeledBy="{Binding ElementName=BaseLabel}" />
+                        <TextBlock x:Name="BaseDescription" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{StaticResource MutedForegroundBrush}" />
+                    </StackPanel>
+                </UniformGrid>
+
+                <TextBlock Text="Состав" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,8" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0">
+                        <Label x:Name="ProductLabel" Content="_Продукт" Target="{Binding ElementName=ProductInput}"
+                               Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="ProductInput" ItemsSource="{Binding Products}" DisplayMemberPath="Name"
+                                  SelectedItem="{Binding Product, Mode=TwoWay}" Style="{StaticResource FormComboBox}"
+                                  AutomationProperties.LabeledBy="{Binding ElementName=ProductLabel}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <Label x:Name="WeightLabel" Content="В_ес, г" Target="{Binding ElementName=WeightInput}"
+                               Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="WeightInput" Text="{Binding Weight, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource FormTextBox}" AutomationProperties.LabeledBy="{Binding ElementName=WeightLabel}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Добавить" Click="AddIngredient_Click" Margin="8,0,0,2"
+                            VerticalAlignment="Bottom" IsEnabled="{Binding CanSave}" Style="{StaticResource OutlinedButton}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Ingredients}" Margin="0,8,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Content="Убрать" Click="RemoveIngredient_Click"
+                                        IsEnabled="{Binding DataContext.CanSave, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        Style="{StaticResource TextButton}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WeightGrams, StringFormat='{}{0:0.##} г'}"
+                                           VerticalAlignment="Center" Margin="12,0" />
+                                <TextBlock Text="{Binding ProductName}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

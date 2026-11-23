@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _viewModel;
     private readonly CancellationTokenSource _windowClosed = new();
     private readonly CatalogApiClient _catalog;
+    private readonly DishesViewModel _dishes;
     private ProductsViewModel? _products;
     private AccountManagementViewModel? _accounts;
 
@@ -26,7 +27,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         _catalog = _viewModel.CreateCatalog(_windowClosed.Token, EndSession);
-        DishesTab.Content = new DishesView(new DishesViewModel(_catalog, _windowClosed.Token), files, _windowClosed.Token);
+        _dishes = new DishesViewModel(_catalog, _windowClosed.Token);
+        DishesTab.Content = new DishesView(_dishes, files, _windowClosed.Token);
         UpdateTabs();
 
         _viewModel.PropertyChanged += (_, e) =>
@@ -38,7 +40,8 @@ public partial class MainWindow : Window
 
     private void UpdateTabs()
     {
-        if (_viewModel.CanBrowseProducts)
+        _dishes.UpdateAccess(_viewModel.CanManageCatalog);
+        if (_viewModel.CanManageCatalog)
         {
             if (_products?.CanManage != true)
             {
@@ -97,7 +100,7 @@ public partial class MainWindow : Window
         if (!ReferenceEquals(e.Source, MainTabs))
             return;
 
-        if (_products is not null && !_viewModel.CanBrowseProducts && e.RemovedItems.Contains(ProductsTab))
+        if (_products is not null && !_viewModel.CanManageCatalog && e.RemovedItems.Contains(ProductsTab))
             RemoveProductsTab();
 
         if (_accounts is null)

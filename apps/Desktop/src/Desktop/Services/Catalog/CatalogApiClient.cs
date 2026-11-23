@@ -47,15 +47,25 @@ internal sealed class CatalogApiClient(
         return dish;
     }
 
-    public async Task<DishTagDto[]> ListDishCategoriesAsync()
+    public async Task<DishTagsDto> ListDishTagsAsync()
     {
         using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Get, "dishes/tags", token);
         var tags = await SendAsync<DishTagsDto>(request, HttpStatusCode.OK);
-        if (tags.Categories is null || tags.Categories.Any(tag =>
-            tag is null || tag.Id == Guid.Empty || string.IsNullOrWhiteSpace(tag.Name)))
+        if (!AreValidTags(tags.Categories) || !AreValidTags(tags.Bases))
             throw new ApiException(InvalidResponse);
 
-        return tags.Categories;
+        return tags;
+    }
+
+    public async Task<DishDto> CreateDishAsync(SaveDishRequest dish)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Post, "dishes", token);
+        request.Content = JsonContent.Create(dish);
+        var created = await SendAsync<DishDto>(request, HttpStatusCode.Created);
+        if (!IsValidDish(created))
+            throw new ApiException(InvalidResponse);
+
+        return created;
     }
 
     public async Task<ProductDto[]> ListProductsAsync(string search)
@@ -157,4 +167,8 @@ internal sealed class CatalogApiClient(
 
     private static bool IsValidDish(DishDto? dish) =>
         dish is not null && dish.Id != Guid.Empty && !string.IsNullOrWhiteSpace(dish.Name);
+
+    private static bool AreValidTags(DishTagDto[]? tags) =>
+        tags is not null && tags.All(tag =>
+            tag is not null && tag.Id != Guid.Empty && !string.IsNullOrWhiteSpace(tag.Name));
 }

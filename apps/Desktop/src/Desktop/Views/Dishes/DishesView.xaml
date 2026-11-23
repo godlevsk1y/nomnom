@@ -28,6 +28,9 @@
                     </Style>
                 </DockPanel.Style>
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Content="Создать блюдо" Click="Create_Click" HorizontalAlignment="Left" Margin="0,0,0,8"
+                            IsEnabled="{Binding IsReady}" Style="{StaticResource FilledButton}"
+                            Visibility="{Binding CanManage, Converter={StaticResource BooleanToVisibility}}" />
                     <Label x:Name="SearchLabel" Content="_Название блюда" Target="{Binding ElementName=SearchInput}"
                            Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="SearchInput" Text="{Binding Search, UpdateSourceTrigger=Explicit}"

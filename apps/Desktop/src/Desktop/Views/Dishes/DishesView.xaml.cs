@@ -47,6 +47,23 @@ public partial class DishesView : UserControl
             await _viewModel.SelectAsync(dish);
     }
 
+    private async void Create_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.OpenEditor() is not { } editor)
+            return;
+
+        var dialog = new DishDialog(editor) { Owner = Window.GetWindow(this) };
+        try
+        {
+            if (dialog.ShowDialog() == true && dialog.CreatedDish is { } dish && IsVisible)
+                await _viewModel.RefreshAfterCreationAsync(dish);
+        }
+        finally
+        {
+            _viewModel.CloseEditor();
+        }
+    }
+
     private async void Retry_Click(object sender, RoutedEventArgs e) =>
         await _viewModel.RetryAsync();
 
