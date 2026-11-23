@@ -10,7 +10,10 @@ internal static class DishPhotoPreview
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
-        bitmap.DecodePixelWidth = decodeWidth;
+        // LibreWPF preview.69 calls Windows MIL when BitmapImage scales the decoded photo.
+        if (OperatingSystem.IsWindows())
+            bitmap.DecodePixelWidth = decodeWidth;
+
         bitmap.StreamSource = stream;
         bitmap.EndInit();
         return bitmap;
