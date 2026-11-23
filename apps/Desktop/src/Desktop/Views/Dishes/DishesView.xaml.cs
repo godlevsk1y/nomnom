@@ -63,8 +63,8 @@ public partial class DishesView : UserControl
         var dialog = new DishDialog(editor) { Owner = Window.GetWindow(this) };
         try
         {
-            if (dialog.ShowDialog() == true && dialog.SavedDish is { } saved && IsVisible)
-                await _viewModel.RefreshAfterSaveAsync(saved, editor.IsNew, editor.PhotoUploadError);
+            if (dialog.ShowDialog() == true && dialog.SaveResult is { } saved && IsVisible)
+                await _viewModel.RefreshAfterSaveAsync(saved);
         }
         finally
         {

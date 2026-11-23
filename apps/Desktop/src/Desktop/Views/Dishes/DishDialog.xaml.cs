@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using CatalogService.Contracts.Dishes;
+using Desktop.Models.Dishes;
 using Desktop.ViewModels.Common;
 using Desktop.ViewModels.Dishes;
 using Microsoft.Win32;
@@ -12,6 +13,8 @@ namespace Desktop.Views.Dishes;
 
 public partial class DishDialog : Window
 {
+    private const int MaxPhotoSize = 5 * 1024 * 1024;
+
     private readonly DishEditorViewModel _viewModel;
 
     internal DishDialog(DishEditorViewModel viewModel)
@@ -21,7 +24,7 @@ public partial class DishDialog : Window
         DataContext = viewModel;
     }
 
-    internal DishDto? SavedDish { get; private set; }
+    internal DishSaveResult? SaveResult { get; private set; }
 
     private async void Load_Click(object sender, RoutedEventArgs e) =>
         await _viewModel.LoadAsync();
@@ -49,10 +52,21 @@ public partial class DishDialog : Window
 
         try
         {
-            using var stream = File.OpenRead(picker.FileName);
-            PhotoPreview.Source = DishPhotoPreview.Load(stream, 480);
+            using var file = File.OpenRead(picker.FileName);
+            var length = file.Length;
+            if (length > MaxPhotoSize)
+            {
+                MessageBox.Show(this, "Размер фотографии не должен превышать 5 МиБ.",
+                    Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var content = new byte[length];
+            file.ReadExactly(content);
+            using var preview = new MemoryStream(content);
+            PhotoPreview.Source = DishPhotoPreview.Load(preview, 480);
             PhotoPreview.Visibility = Visibility.Visible;
-            _viewModel.PhotoPath = picker.FileName;
+            _viewModel.Photo = new DishPhoto(picker.FileName, content);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FileFormatException
             or NotSupportedException or ArgumentException or InvalidOperationException)
@@ -63,7 +77,7 @@ public partial class DishDialog : Window
 
     private void RemovePhoto_Click(object sender, RoutedEventArgs e)
     {
-        _viewModel.PhotoPath = null;
+        _viewModel.Photo = null;
         PhotoPreview.Source = null;
         PhotoPreview.Visibility = Visibility.Collapsed;
     }
@@ -84,9 +98,12 @@ public partial class DishDialog : Window
             $"Название блюда: {_viewModel.Name}",
             $"Выход, г: {_viewModel.Yield}",
             $"Категория: {_viewModel.Category?.Name}",
-            $"Основа: {_viewModel.Base?.Name}",
-            "Состав"
+            $"Основа: {_viewModel.Base?.Name}"
         };
+        if (_viewModel.Photo is { } photo)
+            lines.Add($"Фотография: {photo.FilePath}");
+
+        lines.Add("Состав");
         lines.AddRange(_viewModel.Ingredients.Select(ingredient =>
             $"{ingredient.ProductName}: {AmountInput.Format(ingredient.WeightGrams)} г"));
         if (_viewModel.Product is not null || _viewModel.Weight.Length > 0)
@@ -105,8 +122,8 @@ public partial class DishDialog : Window
 
     private async void Submit_Click(object sender, RoutedEventArgs e)
     {
-        SavedDish = await _viewModel.SaveAsync();
-        if (SavedDish is not null && IsVisible)
+        SaveResult = await _viewModel.SaveAsync();
+        if (SaveResult is not null && IsVisible)
             DialogResult = true;
     }
 

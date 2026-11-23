@@ -14,13 +14,12 @@ internal sealed class FileApiClient(HttpClient httpClient, ApiSession session)
     private readonly ApiClient _api = new(httpClient, InvalidResponse, ServiceUnavailable);
     private readonly SemaphoreSlim _photoRequests = new(6);
 
-    public async Task<Guid> UploadPhotoAsync(string path)
+    public async Task<Guid> UploadPhotoAsync(byte[] content)
     {
-        using var stream = OpenPhoto(path);
         using var request = session.CreateRequest(HttpMethod.Post, "photos");
         var form = new MultipartFormDataContent();
         request.Content = form;
-        form.Add(new StreamContent(stream), "photo", Path.GetFileName(path));
+        form.Add(new ByteArrayContent(content), "photo", "photo");
 
         var response = await session.SendAsync<UploadPhotoResponse>(_api, request, HttpStatusCode.Created);
         if (response.PhotoId == Guid.Empty)
@@ -45,18 +44,6 @@ internal sealed class FileApiClient(HttpClient httpClient, ApiSession session)
         finally
         {
             _photoRequests.Release();
-        }
-    }
-
-    private static FileStream OpenPhoto(string path)
-    {
-        try
-        {
-            return File.OpenRead(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ApiException("Не удалось прочитать выбранный файл.");
         }
     }
 }

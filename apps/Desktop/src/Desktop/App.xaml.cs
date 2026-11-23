@@ -58,8 +58,7 @@ public partial class App : Application
 
     private void ShowMain(string token, Guid accountId, string firstName, string lastName, string role) =>
         ShowWindow(new MainWindow(new MainWindowViewModel(
-            _sessions, _authApi, _catalogHttpClient, token, accountId, firstName, lastName, role),
-            _fileHttpClient));
+            _sessions, _authApi, _catalogHttpClient, _fileHttpClient, token, accountId, firstName, lastName, role)));
 
     private static HttpClient CreateHttpClient(string baseAddress) => new(new HttpClientHandler
     {

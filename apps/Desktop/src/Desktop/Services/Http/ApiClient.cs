@@ -68,7 +68,7 @@ internal sealed class ApiClient(HttpClient httpClient, string invalidResponse, s
             {
                 HttpStatusCode.Unauthorized => "Сессия недействительна. Войдите снова.",
                 HttpStatusCode.Forbidden => "Недостаточно прав для выполнения операции.",
-                HttpStatusCode.RequestEntityTooLarge => "Размер файла превышает допустимый предел.",
+                HttpStatusCode.RequestEntityTooLarge => "Размер запроса превышает допустимый предел.",
                 _ => invalidResponse
             };
             throw new ApiException(message, status, currentRole);

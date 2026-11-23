@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net;
 using CatalogService.Contracts.Dishes;
 using CatalogService.Contracts.Products;
+using Desktop.Models.Dishes;
 using Desktop.Services.Catalog;
 using Desktop.Services.Files;
 using Desktop.Services.Http;
@@ -15,8 +16,7 @@ internal sealed class DishEditorViewModel(
     public string Title => dish is null ? "Создание блюда" : "Редактирование блюда";
     public string SaveLabel => dish is null ? "Создать" : "Сохранить";
     public bool IsNew => dish is null;
-    public string? PhotoPath { get; set; }
-    public string? PhotoUploadError { get; private set; }
+    public DishPhoto? Photo { get; set; }
     public string Name { get; set; } = dish?.Name ?? string.Empty;
     public string Yield { get; set; } = AmountInput.Format(dish?.YieldGrams);
 
@@ -144,22 +144,22 @@ internal sealed class DishEditorViewModel(
         Message = "Недостаточно прав для сохранения блюда. Данные доступны для копирования.";
     }
 
-    public Task<DishDto?> SaveAsync()
+    public Task<DishSaveResult?> SaveAsync()
     {
         if (!CanSave)
-            return Task.FromResult<DishDto?>(null);
+            return Task.FromResult<DishSaveResult?>(null);
 
-        return RunRequestAsync<DishDto>(async () =>
+        return RunRequestAsync<DishSaveResult>(async () =>
         {
             if (GetRequest() is not { } request)
                 return null;
 
             string? uploadError = null;
-            if (IsNew && PhotoPath is { } path)
+            if (IsNew && Photo is { } photo)
             {
                 try
                 {
-                    request = request with { PhotoId = await files.UploadPhotoAsync(path) };
+                    request = request with { PhotoId = await files.UploadPhotoAsync(photo.Content) };
                 }
                 catch (ApiException exception) when (
                     exception.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
@@ -176,8 +176,11 @@ internal sealed class DishEditorViewModel(
                 var saved = dish is null
                     ? await api.CreateDishAsync(request)
                     : await api.UpdateDishAsync(dish.Id, request);
-                PhotoUploadError = uploadError;
-                return saved;
+                var message = IsNew ? "Блюдо создано." : "Изменения сохранены.";
+                if (uploadError is not null)
+                    message = $"Блюдо сохранено без фотографии. {uploadError}";
+
+                return new DishSaveResult(saved, message);
             }
             catch (ApiException exception) when (exception.OutcomeUnconfirmed)
             {
@@ -202,9 +205,8 @@ internal sealed class DishEditorViewModel(
             {
                 return default;
             }
-            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden && CanCopy)
             {
-                RevokeAccess();
                 return default;
             }
         });
@@ -229,3 +231,5 @@ internal sealed class DishEditorViewModel(
         return null;
     }
 }
+
+internal sealed record DishSaveResult(DishDto Dish, string Message);

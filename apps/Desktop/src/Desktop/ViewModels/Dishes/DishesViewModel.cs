@@ -72,18 +72,12 @@ internal sealed class DishesViewModel(
 
     public void CloseEditor() => _editor = null;
 
-    public async Task RefreshAfterSaveAsync(DishDto dish, bool isNew, string? photoUploadError)
+    public async Task RefreshAfterSaveAsync(DishSaveResult saved)
     {
-        _savedDishId = dish.Id;
+        _savedDishId = saved.Dish.Id;
         await SearchAsync();
         if (!windowClosed.IsCancellationRequested)
-        {
-            var savedMessage = isNew ? "Блюдо создано." : "Изменения сохранены.";
-            if (photoUploadError is not null)
-                savedMessage = $"Блюдо сохранено без фотографии. {photoUploadError}";
-
-            Message = $"{savedMessage} {Message}".TrimEnd();
-        }
+            Message = $"{saved.Message} {Message}".TrimEnd();
     }
 
     public Task DeleteAsync(DishDto dish)
