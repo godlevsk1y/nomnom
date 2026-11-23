@@ -2,6 +2,7 @@ using System.Net.Http;
 using Desktop.Models.Accounts;
 using Desktop.Services.Authentication;
 using Desktop.Services.Catalog;
+using Desktop.Services.Http;
 using Desktop.Services.Sessions;
 using Desktop.ViewModels.Accounts;
 using Desktop.ViewModels.Common;
@@ -36,14 +37,16 @@ internal sealed class MainWindowViewModel(
     public AccountManagementViewModel CreateAccountManagement(CancellationToken windowClosed) =>
         new(api, token, accountId, windowClosed);
 
-    public CatalogApiClient CreateCatalog(CancellationToken windowClosed, Action<string> endSession)
+    public ApiSession CreateApiSession(CancellationToken windowClosed, Action<string> endSession)
     {
-        var catalog = new CatalogApiClient(catalogHttpClient, api, token, windowClosed);
-        catalog.SessionEnded += endSession;
-        catalog.RoleRefreshed += UpdateRole;
-        catalog.AccessMessageChanged += message => Message = message;
-        return catalog;
+        var session = new ApiSession(api, token, windowClosed);
+        session.SessionEnded += endSession;
+        session.RoleRefreshed += UpdateRole;
+        session.AccessMessageChanged += message => Message = message;
+        return session;
     }
+
+    public CatalogApiClient CreateCatalog(ApiSession session) => new(catalogHttpClient, session);
 
     public void UpdateCurrentAccount(string firstName, string lastName, string role)
     {

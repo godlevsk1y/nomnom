@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Imaging;
 using CatalogService.Contracts.Dishes;
 using Desktop.Services.Files;
 using Desktop.ViewModels.Dishes;
@@ -65,7 +64,7 @@ public partial class DishesView : UserControl
         try
         {
             if (dialog.ShowDialog() == true && dialog.SavedDish is { } saved && IsVisible)
-                await _viewModel.RefreshAfterSaveAsync(saved, isNew: dish is null);
+                await _viewModel.RefreshAfterSaveAsync(saved, editor.IsNew, editor.PhotoUploadError);
         }
         finally
         {
@@ -119,13 +118,8 @@ public partial class DishesView : UserControl
                 return;
 
             using var stream = new MemoryStream(photo);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = image.ActualWidth > 0 ? (int)image.ActualWidth * 2 : 640;
-            bitmap.StreamSource = stream;
-            bitmap.EndInit();
-            image.Source = bitmap;
+            var decodeWidth = image.ActualWidth > 0 ? (int)image.ActualWidth * 2 : 640;
+            image.Source = DishPhotoPreview.Load(stream, decodeWidth);
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested)
         {

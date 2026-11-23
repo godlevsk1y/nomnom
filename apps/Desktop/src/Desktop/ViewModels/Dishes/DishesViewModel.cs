@@ -1,11 +1,13 @@
 using CatalogService.Contracts.Dishes;
 using Desktop.Services.Catalog;
+using Desktop.Services.Files;
 using Desktop.Services.Http;
 using Desktop.ViewModels.Common;
 
 namespace Desktop.ViewModels.Dishes;
 
-internal sealed class DishesViewModel(CatalogApiClient api, CancellationToken windowClosed) : OperationViewModel
+internal sealed class DishesViewModel(
+    CatalogApiClient api, FileApiClient files, CancellationToken windowClosed) : OperationViewModel
 {
     private bool _loadStarted;
     private bool _searchPending;
@@ -65,18 +67,21 @@ internal sealed class DishesViewModel(CatalogApiClient api, CancellationToken wi
         if (!CanManage || !IsReady || windowClosed.IsCancellationRequested)
             return null;
 
-        return _editor = new DishEditorViewModel(api, windowClosed, dish);
+        return _editor = new DishEditorViewModel(api, files, windowClosed, dish);
     }
 
     public void CloseEditor() => _editor = null;
 
-    public async Task RefreshAfterSaveAsync(DishDto dish, bool isNew)
+    public async Task RefreshAfterSaveAsync(DishDto dish, bool isNew, string? photoUploadError)
     {
         _savedDishId = dish.Id;
         await SearchAsync();
         if (!windowClosed.IsCancellationRequested)
         {
             var savedMessage = isNew ? "Блюдо создано." : "Изменения сохранены.";
+            if (photoUploadError is not null)
+                savedMessage = $"Блюдо сохранено без фотографии. {photoUploadError}";
+
             Message = $"{savedMessage} {Message}".TrimEnd();
         }
     }

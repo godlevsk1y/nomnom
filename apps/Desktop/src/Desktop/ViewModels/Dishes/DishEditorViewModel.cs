@@ -3,16 +3,20 @@ using System.Net;
 using CatalogService.Contracts.Dishes;
 using CatalogService.Contracts.Products;
 using Desktop.Services.Catalog;
+using Desktop.Services.Files;
 using Desktop.Services.Http;
 using Desktop.ViewModels.Common;
 
 namespace Desktop.ViewModels.Dishes;
 
 internal sealed class DishEditorViewModel(
-    CatalogApiClient api, CancellationToken windowClosed, DishDetailsDto? dish) : OperationViewModel
+    CatalogApiClient api, FileApiClient files, CancellationToken windowClosed, DishDetailsDto? dish) : OperationViewModel
 {
     public string Title => dish is null ? "Создание блюда" : "Редактирование блюда";
     public string SaveLabel => dish is null ? "Создать" : "Сохранить";
+    public bool IsNew => dish is null;
+    public string? PhotoPath { get; set; }
+    public string? PhotoUploadError { get; private set; }
     public string Name { get; set; } = dish?.Name ?? string.Empty;
     public string Yield { get; set; } = AmountInput.Format(dish?.YieldGrams);
 
@@ -150,11 +154,30 @@ internal sealed class DishEditorViewModel(
             if (GetRequest() is not { } request)
                 return null;
 
+            string? uploadError = null;
+            if (IsNew && PhotoPath is { } path)
+            {
+                try
+                {
+                    request = request with { PhotoId = await files.UploadPhotoAsync(path) };
+                }
+                catch (ApiException exception) when (
+                    exception.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
+                {
+                    uploadError = exception.Message;
+                }
+            }
+
+            if (!CanSave)
+                return null;
+
             try
             {
-                return dish is null
+                var saved = dish is null
                     ? await api.CreateDishAsync(request)
                     : await api.UpdateDishAsync(dish.Id, request);
+                PhotoUploadError = uploadError;
+                return saved;
             }
             catch (ApiException exception) when (exception.OutcomeUnconfirmed)
             {

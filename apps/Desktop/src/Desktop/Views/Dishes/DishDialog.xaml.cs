@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using CatalogService.Contracts.Dishes;
 using Desktop.ViewModels.Common;
 using Desktop.ViewModels.Dishes;
+using Microsoft.Win32;
 
 namespace Desktop.Views.Dishes;
 
@@ -34,6 +36,37 @@ public partial class DishDialog : Window
         input.SelectedItem is DishTagDto tag
             ? TryFindResource(tag.Id.ToString()) as string ?? string.Empty
             : string.Empty;
+
+    private void ChoosePhoto_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = "Выбор фотографии",
+            Filter = "Изображения JPEG и PNG|*.jpg;*.jpeg;*.png"
+        };
+        if (picker.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            using var stream = File.OpenRead(picker.FileName);
+            PhotoPreview.Source = DishPhotoPreview.Load(stream, 480);
+            PhotoPreview.Visibility = Visibility.Visible;
+            _viewModel.PhotoPath = picker.FileName;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FileFormatException
+            or NotSupportedException or ArgumentException or InvalidOperationException)
+        {
+            MessageBox.Show(this, "Не удалось открыть выбранное изображение.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void RemovePhoto_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.PhotoPath = null;
+        PhotoPreview.Source = null;
+        PhotoPreview.Visibility = Visibility.Collapsed;
+    }
 
     private void AddIngredient_Click(object sender, RoutedEventArgs e) =>
         _viewModel.AddIngredient();
