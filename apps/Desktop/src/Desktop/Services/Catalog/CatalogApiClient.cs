@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Json;
 using CatalogService.Contracts.Products;
 using Desktop.Models.Accounts;
 using Desktop.Services.Authentication;
@@ -33,8 +34,36 @@ internal sealed class CatalogApiClient(
     public async Task<ProductDto> GetProductAsync(Guid id)
     {
         using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Get, $"products/{id}", token);
-        var product = await SendAsync<ProductDto>(request, HttpStatusCode.OK);
-        if (!IsValidProduct(product) || product.Id != id)
+        return await ReadProductAsync(request, HttpStatusCode.OK, id);
+    }
+
+    public async Task<ProductDto> CreateProductAsync(SaveProductRequest product)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Post, "products", token);
+        request.Content = JsonContent.Create(product);
+        return await ReadProductAsync(request, HttpStatusCode.Created);
+    }
+
+    public async Task<ProductDto> UpdateProductAsync(Guid id, SaveProductRequest product)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Put, $"products/{id}", token);
+        request.Content = JsonContent.Create(product);
+        return await ReadProductAsync(request, HttpStatusCode.OK, id);
+    }
+
+    public async Task DeleteProductAsync(Guid id)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Delete, $"products/{id}", token);
+        var result = await SendAsync<DeleteProductResponse>(request, HttpStatusCode.OK);
+        if (result.Id != id || !result.Deleted)
+            throw new ApiException(InvalidResponse);
+    }
+
+    private async Task<ProductDto> ReadProductAsync(
+        HttpRequestMessage request, HttpStatusCode status, Guid? expectedId = null)
+    {
+        var product = await SendAsync<ProductDto>(request, status);
+        if (!IsValidProduct(product) || (expectedId.HasValue && product.Id != expectedId.Value))
             throw new ApiException(InvalidResponse);
 
         return product;
