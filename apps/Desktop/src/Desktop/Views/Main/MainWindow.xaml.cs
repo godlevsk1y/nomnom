@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _viewModel;
     private readonly CancellationTokenSource _windowClosed = new();
     private readonly CatalogApiClient _catalog;
+    private ProductsViewModel? _products;
     private AccountManagementViewModel? _accounts;
 
     internal MainWindow(MainWindowViewModel viewModel)
@@ -35,16 +36,22 @@ public partial class MainWindow : Window
     {
         if (_viewModel.CanBrowseProducts)
         {
-            ProductsTab.Content ??= new ProductsView(new ProductsViewModel(_catalog, _windowClosed.Token));
+            if (_products?.CanManage != true)
+            {
+                _products = new ProductsViewModel(_catalog, _windowClosed.Token);
+                var view = new ProductsView(_products);
+                view.EditorClosed += RemoveProductsTab;
+                ProductsTab.Content = view;
+            }
+
             if (!MainTabs.Items.Contains(ProductsTab))
                 MainTabs.Items.Insert(0, ProductsTab);
         }
         else
         {
-            if (MainTabs.SelectedItem == ProductsTab)
-                MainTabs.SelectedItem = DishesTab;
-            MainTabs.Items.Remove(ProductsTab);
-            ProductsTab.Content = null;
+            _products?.RevokeAccess();
+            if (_products?.Editor is null || MainTabs.SelectedItem != ProductsTab)
+                RemoveProductsTab();
         }
 
         if (_viewModel.CanManageUsers)
@@ -67,6 +74,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RemoveProductsTab()
+    {
+        _products = null;
+        ProductsTab.Content = null;
+        MainTabs.Items.Remove(ProductsTab);
+    }
+
     private void RemoveUsersTab()
     {
         MainTabs.Items.Remove(UsersTab);
@@ -76,7 +90,13 @@ public partial class MainWindow : Window
 
     private async void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, MainTabs) || _accounts is null)
+        if (!ReferenceEquals(e.Source, MainTabs))
+            return;
+
+        if (_products is not null && !_viewModel.CanBrowseProducts && e.RemovedItems.Contains(ProductsTab))
+            RemoveProductsTab();
+
+        if (_accounts is null)
             return;
 
         if (MainTabs.SelectedItem == UsersTab)

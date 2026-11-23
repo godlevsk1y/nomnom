@@ -32,6 +32,7 @@ The main window displays the signed-in User's first name, last name, and current
 Administrators can open «Пользователи» to browse active Accounts, search by first or last name, and filter by role.
 Selecting an Account opens its details in the same tab. The tab supports creation, editing, password replacement, and deletion.
 Managers and Administrators can open «Продукты» to search by product name and view the selected product's protein, fat, and carbohydrates per 100 g.
+They can create products in a dialog and edit or delete the selected product in the same tab.
 
 The client protects the token with DPAPI for the current Windows user and stores it in `%LOCALAPPDATA%\NomNom\session.bin`.
 At startup it validates the token with AuthService before opening the main window. If the service is unavailable, the sign-in window offers to retry validation.
