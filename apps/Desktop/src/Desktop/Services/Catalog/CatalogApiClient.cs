@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using CatalogService.Contracts.Dishes;
 using CatalogService.Contracts.Products;
 using Desktop.Models.Accounts;
 using Desktop.Services.Authentication;
@@ -19,6 +20,43 @@ internal sealed class CatalogApiClient(
     public event Action<string>? SessionEnded;
     public event Action<string>? RoleRefreshed;
     public event Action<string>? AccessMessageChanged;
+
+    public async Task<DishDto[]> ListDishesAsync(string search, IReadOnlyList<Guid> categoryIds)
+    {
+        var query = categoryIds.Select(id => $"categoryIds={id}").ToList();
+        if (search.Length > 0)
+            query.Add($"search={Uri.EscapeDataString(search)}");
+
+        var path = query.Count == 0 ? "dishes" : $"dishes?{string.Join('&', query)}";
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Get, path, token);
+        var dishes = await SendAsync<DishDto[]>(request, HttpStatusCode.OK);
+        if (dishes.Any(dish => !IsValidDish(dish)))
+            throw new ApiException(InvalidResponse);
+
+        return dishes;
+    }
+
+    public async Task<DishDetailsDto> GetDishAsync(Guid id)
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Get, $"dishes/{id}", token);
+        var dish = await SendAsync<DishDetailsDto>(request, HttpStatusCode.OK);
+        if (!IsValidDish(dish) || dish.Id != id || dish.Ingredients is null ||
+            dish.Ingredients.Any(ingredient => ingredient is null))
+            throw new ApiException(InvalidResponse);
+
+        return dish;
+    }
+
+    public async Task<DishTagDto[]> ListDishCategoriesAsync()
+    {
+        using var request = ApiClient.CreateAuthorizedRequest(HttpMethod.Get, "dishes/tags", token);
+        var tags = await SendAsync<DishTagsDto>(request, HttpStatusCode.OK);
+        if (tags.Categories is null || tags.Categories.Any(tag =>
+            tag is null || tag.Id == Guid.Empty || string.IsNullOrWhiteSpace(tag.Name)))
+            throw new ApiException(InvalidResponse);
+
+        return tags.Categories;
+    }
 
     public async Task<ProductDto[]> ListProductsAsync(string search)
     {
@@ -116,4 +154,7 @@ internal sealed class CatalogApiClient(
 
     private static bool IsValidProduct(ProductDto? product) =>
         product is not null && product.Id != Guid.Empty && !string.IsNullOrWhiteSpace(product.Name);
+
+    private static bool IsValidDish(DishDto? dish) =>
+        dish is not null && dish.Id != Guid.Empty && !string.IsNullOrWhiteSpace(dish.Name);
 }

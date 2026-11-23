@@ -17,7 +17,7 @@ public sealed class DeleteDishTests(CatalogServiceTestWebFactory factory)
     public async Task Delete_hides_dish_but_retains_ingredients()
     {
         var product = await SeedProductAsync(factory, "Рис");
-        factory.AuthService.Role = "Administrator";
+        factory.AuthService.Role = "Manager";
         var form = DishRequest(product.Id, Guid.NewGuid());
         var dish = await SeedDishAsync(factory, form);
 

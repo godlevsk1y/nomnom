@@ -32,12 +32,12 @@ Dish requests use the same bearer token as product requests.
 
 | Request | Allowed roles | Success |
 | --- | --- | --- |
-| `POST /dishes` | Administrator, Chef | 201 with the dish summary and a `Location` header |
+| `POST /dishes` | Administrator, Manager | 201 with the dish summary and a `Location` header |
 | `GET /dishes/{id}` | Administrator, Manager, Chef | 200 with the dish, ingredients, and current nutrition |
 | `GET /dishes` | Administrator, Manager, Chef | 200 with a list of active dishes |
 | `GET /dishes/tags` | Administrator, Manager, Chef | 200 with predefined categories and bases |
-| `PUT /dishes/{id}` | Administrator, Chef | 200 with the saved dish summary |
-| `DELETE /dishes/{id}` | Administrator, Chef | 200 with a deletion acknowledgement |
+| `PUT /dishes/{id}` | Administrator, Manager | 200 with the saved dish summary |
+| `DELETE /dishes/{id}` | Administrator, Manager | 200 with a deletion acknowledgement |
 
 The list accepts a literal name fragment in `search` and repeated `categoryIds` parameters.
 If the request omits `categoryIds`, the list includes all categories.

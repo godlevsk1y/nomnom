@@ -23,7 +23,7 @@ internal static class DishesEndpoints
         dishes.MapGet("/{dishId:guid}", GetDishDetailsAsync);
         dishes.MapGet("/tags", ListDishTagsAsync);
 
-        var writes = dishes.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Administrator", "Chef"));
+        var writes = dishes.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Administrator", "Manager"));
         writes.MapPost("", CreateDishAsync);
         writes.MapPut("/{dishId:guid}", UpdateDishAsync);
         writes.MapDelete("/{dishId:guid}", DeleteDishAsync);
