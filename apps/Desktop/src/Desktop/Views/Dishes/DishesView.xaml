@@ -118,18 +118,7 @@
                                                DataContextChanged="Photo_DataContextChanged" />
                                     </Border>
                                     <TextBlock Text="Состав" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,8" />
-                                    <ItemsControl ItemsSource="{Binding Ingredients}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel Margin="0,0,0,8">
-                                                    <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0"
-                                                               Text="{Binding WeightGrams, StringFormat='{}{0:0.##} г'}" />
-                                                    <TextBlock Text="{Binding ProductName, TargetNullValue=Продукт недоступен}"
-                                                               TextWrapping="Wrap" />
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Ingredients}" ItemTemplate="{StaticResource IngredientRow}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ContentControl.ContentTemplate>

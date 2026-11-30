@@ -5,9 +5,11 @@ using Desktop.ViewModels.Accounts;
 using Desktop.ViewModels.Dishes;
 using Desktop.ViewModels.Main;
 using Desktop.ViewModels.Products;
+using Desktop.ViewModels.Recipes;
 using Desktop.Views.Accounts;
 using Desktop.Views.Dishes;
 using Desktop.Views.Products;
+using Desktop.Views.Recipes;
 
 namespace Desktop.Views.Main;
 
@@ -17,6 +19,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _windowClosed = new();
     private readonly CatalogApiClient _catalog;
     private readonly DishesViewModel _dishes;
+    private readonly RecipesViewModel _recipes;
     private ProductsViewModel? _products;
     private AccountManagementViewModel? _accounts;
 
@@ -28,6 +31,8 @@ public partial class MainWindow : Window
         (_catalog, var files) = _viewModel.CreateCatalogClients(_windowClosed.Token, EndSession);
         _dishes = new DishesViewModel(_catalog, files, _windowClosed.Token);
         DishesTab.Content = new DishesView(_dishes, files, _windowClosed.Token);
+        _recipes = new RecipesViewModel(_catalog, _windowClosed.Token);
+        RecipesTab.Content = new RecipesView(_recipes);
         UpdateTabs();
 
         _viewModel.PropertyChanged += (_, e) =>
@@ -40,6 +45,7 @@ public partial class MainWindow : Window
     private void UpdateTabs()
     {
         _dishes.UpdateAccess(_viewModel.CanManageCatalog);
+        _recipes.UpdateAccess(_viewModel.CanManageRecipes);
         if (_viewModel.CanManageCatalog)
         {
             if (_products?.CanManage != true)

@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using CatalogService.Contracts.Dishes;
 using CatalogService.Contracts.Products;
+using CatalogService.Contracts.Recipes;
 using Desktop.Services.Http;
 
 namespace Desktop.Services.Catalog;
@@ -13,6 +14,8 @@ internal sealed class CatalogApiClient(HttpClient httpClient, ApiSession session
     private const string ServiceUnavailable = "Не удалось связаться со службой каталога. Повторите попытку позже.";
 
     private readonly ApiClient _api = new(httpClient, InvalidResponse, ServiceUnavailable);
+
+    public Task RefreshRoleAsync() => session.RefreshRoleAsync();
 
     public async Task<DishDto[]> ListDishesAsync(string search, IReadOnlyList<Guid> categoryIds)
     {
@@ -68,6 +71,51 @@ internal sealed class CatalogApiClient(HttpClient httpClient, ApiSession session
     {
         using var request = session.CreateRequest(HttpMethod.Delete, $"dishes/{id}");
         var result = await SendAsync<DeleteDishResponse>(request, HttpStatusCode.OK);
+        if (result.Id != id || !result.Deleted)
+            throw new ApiException(InvalidResponse);
+    }
+
+    public async Task<RecipeListItemDto[]> ListRecipesAsync(string search)
+    {
+        var path = search.Length == 0 ? "recipes" : $"recipes?search={Uri.EscapeDataString(search)}";
+        using var request = session.CreateRequest(HttpMethod.Get, path);
+        var recipes = await SendAsync<RecipeListItemDto[]>(request, HttpStatusCode.OK);
+        if (recipes.Any(recipe => recipe is null || recipe.Id == Guid.Empty || recipe.DishId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(recipe.Name) || string.IsNullOrWhiteSpace(recipe.DishName)))
+            throw new ApiException(InvalidResponse);
+
+        return recipes;
+    }
+
+    public async Task<RecipeDetailsDto> GetRecipeAsync(Guid id)
+    {
+        using var request = session.CreateRequest(HttpMethod.Get, $"recipes/{id}");
+        var recipe = await SendAsync<RecipeDetailsDto>(request, HttpStatusCode.OK);
+        if (!IsValidRecipe(recipe) || recipe.Id != id || string.IsNullOrWhiteSpace(recipe.DishName) ||
+            recipe.YieldGrams <= 0 || recipe.Ingredients is null || recipe.Ingredients.Any(ingredient => ingredient is null))
+            throw new ApiException(InvalidResponse);
+
+        return recipe;
+    }
+
+    public async Task<RecipeDto> CreateRecipeAsync(CreateRecipeRequest recipe)
+    {
+        using var request = session.CreateRequest(HttpMethod.Post, "recipes");
+        request.Content = JsonContent.Create(recipe);
+        return await ReadSavedRecipeAsync(request, HttpStatusCode.Created, recipe.DishId);
+    }
+
+    public async Task<RecipeDto> UpdateRecipeAsync(Guid id, Guid dishId, SaveRecipeRequest recipe)
+    {
+        using var request = session.CreateRequest(HttpMethod.Put, $"recipes/{id}");
+        request.Content = JsonContent.Create(recipe);
+        return await ReadSavedRecipeAsync(request, HttpStatusCode.OK, dishId, id);
+    }
+
+    public async Task DeleteRecipeAsync(Guid id)
+    {
+        using var request = session.CreateRequest(HttpMethod.Delete, $"recipes/{id}");
+        var result = await SendAsync<DeleteRecipeResponse>(request, HttpStatusCode.OK);
         if (result.Id != id || !result.Deleted)
             throw new ApiException(InvalidResponse);
     }
@@ -133,6 +181,20 @@ internal sealed class CatalogApiClient(HttpClient httpClient, ApiSession session
 
     private Task<T> SendAsync<T>(HttpRequestMessage request, HttpStatusCode status) where T : class =>
         session.SendAsync<T>(_api, request, status);
+
+    private async Task<RecipeDto> ReadSavedRecipeAsync(
+        HttpRequestMessage request, HttpStatusCode status, Guid dishId, Guid? expectedId = null)
+    {
+        var recipe = await SendAsync<RecipeDto>(request, status);
+        if (!IsValidRecipe(recipe) || recipe.DishId != dishId || (expectedId.HasValue && recipe.Id != expectedId.Value))
+            throw new ApiException(InvalidResponse);
+
+        return recipe;
+    }
+
+    private static bool IsValidRecipe(RecipeDto recipe) =>
+        recipe.Id != Guid.Empty && recipe.DishId != Guid.Empty &&
+        !string.IsNullOrWhiteSpace(recipe.Name) && !string.IsNullOrWhiteSpace(recipe.PreparationText);
 
     private static bool IsValidProduct(ProductDto? product) =>
         product is not null && product.Id != Guid.Empty && !string.IsNullOrWhiteSpace(product.Name);
