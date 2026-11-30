@@ -1,6 +1,7 @@
 using CatalogService.Core.Database;
 using CatalogService.Core.Features.Dishes;
 using CatalogService.Core.Features.Products;
+using CatalogService.Core.Features.Recipes;
 using CatalogService.Infrastructure.Postgres.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -31,6 +32,8 @@ public static class DependencyInjectionExtensions
 
         services.AddScoped<IProductsRepository, ProductsRepository>();
         services.AddScoped<IDishesRepository, DishesRepository>();
+
+        services.AddScoped<IRecipesRepository, RecipesRepository>();
 
         return services;
     }

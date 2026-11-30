@@ -10,8 +10,7 @@ public interface IDishesRepository
 {
     Task<UnitResult<Error>> AddAsync(Dish dish, IngredientList ingredients, CancellationToken cancellationToken);
 
-    Task<Result<T, Error>> ChangeActiveAsync<T>(DishId id,
-        Func<Dish, CancellationToken, Task<Result<T, Error>>> change, CancellationToken cancellationToken);
+    Task<UnitResult<Error>> DeleteActiveAsync(DishId id, CancellationToken cancellationToken);
 
     Task<Result<Dish, Error>> UpdateActiveAsync(
         IngredientList ingredients, Action<Dish> edit, CancellationToken cancellationToken);

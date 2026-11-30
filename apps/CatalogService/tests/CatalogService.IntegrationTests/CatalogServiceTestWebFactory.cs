@@ -53,8 +53,11 @@ public sealed class CatalogServiceTestWebFactory : WebApplicationFactory<Program
     public async ValueTask InitializeAsync()
     {
         await _postgres.StartAsync();
-        await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<CatalogServiceDbContext>().Database.MigrateAsync();
+        var options = new DbContextOptionsBuilder<CatalogServiceDbContext>()
+            .UseNpgsql(_postgres.GetConnectionString())
+            .Options;
+        await using var database = new CatalogServiceDbContext(options);
+        await database.Database.MigrateAsync();
 
         await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
         await connection.OpenAsync();

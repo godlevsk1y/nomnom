@@ -10,7 +10,7 @@ using Npgsql;
 
 namespace CatalogService.Infrastructure.Postgres.Repositories;
 
-internal sealed class DishesRepository(CatalogServiceDbContext context) : IDishesRepository
+internal sealed class DishesRepository(CatalogServiceDbContext context, TimeProvider clock) : IDishesRepository
 {
     public async Task<UnitResult<Error>> AddAsync(Dish dish, IngredientList ingredients, CancellationToken cancellationToken)
     {
@@ -35,17 +35,13 @@ internal sealed class DishesRepository(CatalogServiceDbContext context) : IDishe
         }
     }
 
-    public async Task<Result<T, Error>> ChangeActiveAsync<T>(DishId id,
+    private async Task<Result<T, Error>> ChangeActiveAsync<T>(DishId id,
         Func<Dish, CancellationToken, Task<Result<T, Error>>> change, CancellationToken cancellationToken)
     {
         try
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-            var lockedId = await context.Database.SqlQuery<Guid?>($"""
-                SELECT id FROM dishes WHERE id = {id.Value} AND deleted_at IS NULL FOR UPDATE
-                """).AsAsyncEnumerable().SingleOrDefaultAsync(cancellationToken);
-
-            if (lockedId is null)
+            if (!await context.LockActiveDishAsync(id, cancellationToken))
             {
                 return DishErrors.NotFound();
             }
@@ -81,6 +77,20 @@ internal sealed class DishesRepository(CatalogServiceDbContext context) : IDishe
             context.Ingredients.AddRange(ingredients.Ingredients);
             return dish;
         }, cancellationToken);
+
+    public async Task<UnitResult<Error>> DeleteActiveAsync(DishId id, CancellationToken cancellationToken)
+    {
+        var deleted = await ChangeActiveAsync<Dish>(id, async (dish, token) =>
+        {
+            var deletedAt = clock.GetUtcNow().UtcDateTime;
+            dish.SoftDelete(deletedAt);
+            await context.Recipes
+                .Where(recipe => recipe.DishId == id && recipe.DeletedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(recipe => recipe.DeletedAt, deletedAt), token);
+            return dish;
+        }, cancellationToken);
+        return deleted.IsFailure ? deleted.Error : UnitResult.Success<Error>();
+    }
 
     private async Task<UnitResult<Error>> ValidateReferencesAsync(
         Dish dish, IngredientList ingredients, CancellationToken cancellationToken)

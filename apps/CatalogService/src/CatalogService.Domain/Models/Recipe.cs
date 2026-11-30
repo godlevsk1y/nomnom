@@ -10,19 +10,27 @@ public sealed class Recipe
     public PreparationText PreparationText { get; private set; } = null!;
     public DishId DishId { get; private set; } = null!;
 
+    public DateTime? ModifiedAt { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
+
     private Recipe() { }
 
-    public static Recipe Create(CatalogName name, PreparationText preparationText, DishId dishId) => new()
+    public static Recipe Create(CatalogName name, PreparationText preparationText, DishId dishId,
+        DateTime createdAt) => new()
     {
         Id = RecipeId.New(),
         Name = name,
         PreparationText = preparationText,
         DishId = dishId,
+        ModifiedAt = createdAt,
     };
 
-    public void Edit(CatalogName name, PreparationText preparationText)
+    public void Edit(CatalogName name, PreparationText preparationText, DateTime modifiedAt)
     {
         Name = name;
         PreparationText = preparationText;
+        ModifiedAt = modifiedAt;
     }
+
+    public void SoftDelete(DateTime deletedAt) => DeletedAt ??= deletedAt;
 }

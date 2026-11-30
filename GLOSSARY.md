@@ -34,7 +34,7 @@ A user role with permission to manage all catalog content and Accounts of every 
 A user role with permission to manage products and dishes and view recipes.
 
 **Chef**:
-A user role with permission to view dishes, their ingredient lists, and recipes.
+A user role with permission to view dishes and their ingredient lists and manage recipes.
 _Avoid_: Cook
 
 **Tag**:

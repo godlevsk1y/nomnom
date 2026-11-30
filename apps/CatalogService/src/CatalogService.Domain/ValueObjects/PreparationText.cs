@@ -13,7 +13,7 @@ public sealed record PreparationText
     public static Result<PreparationText, Error> Create(string? value)
     {
         value = value?.Trim();
-        if (string.IsNullOrEmpty(value) || value.EnumerateRunes().Count() > MaxLength)
+        if (string.IsNullOrEmpty(value) || value.Contains('\0') || value.EnumerateRunes().Count() > MaxLength)
         {
             return Error.Validation(new ErrorMessage("recipe.preparation_text.invalid",
                 "Укажите текст приготовления длиной от 1 до 20 000 символов."));

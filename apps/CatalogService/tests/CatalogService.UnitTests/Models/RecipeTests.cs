@@ -13,11 +13,11 @@ public class RecipeTests
     {
         var dishId = DishId.Create(Guid.NewGuid()).Value;
         var name = CatalogName.Create("Куриный суп").Value;
-        var recipe = Recipe.Create(name, PreparationText.Create("Варить.").Value, dishId);
+        var recipe = Recipe.Create(name, PreparationText.Create("Варить.").Value, dishId, DateTime.UnixEpoch);
         var recipeId = recipe.Id;
         var newName = CatalogName.Create("Куриный бульон").Value;
 
-        recipe.Edit(newName, PreparationText.Create("Нарезать.\nВарить.").Value);
+        recipe.Edit(newName, PreparationText.Create("Нарезать.\nВарить.").Value, DateTime.UnixEpoch.AddMinutes(1));
 
         recipe.Id.Should().Be(recipeId);
         recipe.DishId.Should().Be(dishId);

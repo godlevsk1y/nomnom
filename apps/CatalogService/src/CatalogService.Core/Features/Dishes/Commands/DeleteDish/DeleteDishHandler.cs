@@ -6,7 +6,7 @@ using Godleback.Shared.Kernel.Errors;
 
 namespace CatalogService.Core.Features.Dishes.Commands.DeleteDish;
 
-public sealed class DeleteDishHandler(IDishesRepository dishes, TimeProvider clock)
+public sealed class DeleteDishHandler(IDishesRepository dishes)
     : ICommandHandler<DeleteDishCommand, DeleteDishResponse>
 {
     public async Task<Result<DeleteDishResponse, Error>> Handle(
@@ -18,10 +18,7 @@ public sealed class DeleteDishHandler(IDishesRepository dishes, TimeProvider clo
             return DishErrors.NotFound();
         }
 
-        return await dishes.ChangeActiveAsync<DeleteDishResponse>(id.Value, (dish, _) =>
-        {
-            dish.SoftDelete(clock.GetUtcNow().UtcDateTime);
-            return Task.FromResult<Result<DeleteDishResponse, Error>>(new DeleteDishResponse(command.DishId, true));
-        }, cancellationToken);
+        var deleted = await dishes.DeleteActiveAsync(id.Value, cancellationToken);
+        return deleted.IsFailure ? deleted.Error : new DeleteDishResponse(command.DishId, true);
     }
 }

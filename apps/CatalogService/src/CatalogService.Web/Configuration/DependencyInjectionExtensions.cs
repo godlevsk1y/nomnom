@@ -1,6 +1,7 @@
 using AuthService.Contracts.Authentication;
 using CatalogService.Core;
 using CatalogService.Infrastructure.Postgres;
+using CatalogService.Web.BackgroundServices;
 using CatalogService.Web.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -22,6 +23,7 @@ public static class DependencyInjectionExtensions
         services.AddSerilogLogging(configuration);
 
         services.AddAuthServiceAuthentication(configuration);
+        services.AddHostedService<RecipeCleanupService>();
 
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi();

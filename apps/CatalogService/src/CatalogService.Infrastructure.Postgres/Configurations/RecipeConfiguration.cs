@@ -33,6 +33,11 @@ internal sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
             .HasConversion(id => id.Value, value => DishId.Create(value).Value)
             .HasColumnName("dish_id");
 
+        builder.Property(recipe => recipe.ModifiedAt).HasColumnName("modified_at");
+        builder.Property(recipe => recipe.DeletedAt).HasColumnName("deleted_at");
+
+        builder.HasIndex(recipe => recipe.DeletedAt).HasFilter("deleted_at IS NOT NULL");
+
         builder.HasOne<Dish>()
             .WithMany()
             .HasForeignKey(recipe => recipe.DishId)
