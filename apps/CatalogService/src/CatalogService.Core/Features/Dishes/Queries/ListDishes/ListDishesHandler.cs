@@ -14,14 +14,11 @@ public sealed partial class ListDishesHandler(IDbConnectionFactory connectionFac
 {
     public async Task<Result<DishDto[], Error>> Handle(ListDishesQuery query, CancellationToken cancellationToken)
     {
-        var search = query.Search?.Trim();
-        if (search?.Contains('\0') is true)
+        var pattern = CatalogNameSearch.LiteralSubstringPattern(query.Search);
+        if (pattern is null)
         {
             return Array.Empty<DishDto>();
         }
-
-        var pattern = string.IsNullOrEmpty(search) ? "%"
-            : $"%{search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_")}%";
 
         const string sql = """
             SELECT id, name, category_id, base_id, yield_grams,

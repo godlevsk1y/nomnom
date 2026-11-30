@@ -14,14 +14,11 @@ public sealed partial class ListProductsHandler(IDbConnectionFactory connectionF
 {
     public async Task<Result<ProductDto[], Error>> Handle(ListProductsQuery query, CancellationToken cancellationToken)
     {
-        var search = query.Search?.Trim();
-        if (search?.Contains('\0') is true)
+        var pattern = CatalogNameSearch.LiteralSubstringPattern(query.Search);
+        if (pattern is null)
         {
             return Array.Empty<ProductDto>();
         }
-
-        var pattern = string.IsNullOrEmpty(search) ? "%"
-            : $"%{search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_")}%";
 
         const string sql = """
             SELECT id, name, protein, fat, carbohydrates

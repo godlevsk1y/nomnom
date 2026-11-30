@@ -1,6 +1,6 @@
 # CatalogService
 
-CatalogService owns the Product and Dish APIs and their PostgreSQL data.
+CatalogService owns the Product, Dish, and Recipe APIs and their PostgreSQL data.
 Writes use EF Core, and reads use Dapper.
 
 ## Product API
@@ -48,7 +48,34 @@ An update keeps the current photo when `photoId` is null or omitted.
 To replace the photo, send the new ID. To clear it, send `removePhoto: true` without an ID.
 The client uses `photoId` to load the photo.
 
-Deletion sets `DeletedAt`. Later reads and writes treat the dish as missing.
+Deletion marks the dish and all active recipes as deleted in one transaction.
+Later reads and writes treat the dish and its recipes as missing.
+
+## Recipe API
+
+Recipe requests use the same bearer token as product requests.
+
+| Request | Allowed roles | Success |
+| --- | --- | --- |
+| `POST /recipes` | Administrator, Chef | 201 with the recipe and a `Location` header |
+| `GET /recipes/{id}` | Administrator, Manager, Chef | 200 with the recipe and its dish's current ingredients and yield |
+| `GET /recipes?search={text}` | Administrator, Manager, Chef | 200 with a list of active recipes and their linked dishes |
+| `PUT /recipes/{id}` | Administrator, Chef | 200 with the saved recipe |
+| `DELETE /recipes/{id}` | Administrator, Chef | 200 with a deletion acknowledgement |
+
+Create requires `name`, `preparationText`, and an active `dishId`.
+Update accepts `name` and `preparationText` and keeps the original dish link.
+Each dish can have multiple recipes with the same name and text.
+Administrators and Chefs can edit and delete any active recipe.
+
+The list matches a literal, case-insensitive recipe name fragment after trimming the search text.
+It sorts by name without regard to case and uses the recipe ID to break ties.
+
+Each recipe write locks its dish in PostgreSQL.
+Dish deletion uses that lock to serialize with recipe writes.
+Each recipe keeps its first deletion time.
+CatalogService checks for expired recipes at startup and every hour.
+It permanently removes recipes after at least 336 hours.
 
 ## Build
 
@@ -119,7 +146,7 @@ The Dockerfile builds separate `final` and `migrator` images from a shared `runt
 A failed bundle prevents application startup.
 The application does not apply migrations during startup.
 
-The bundle applies the catalog schema, including soft deletion for products and dishes.
+The bundle applies the catalog schema, including soft deletion for products, dishes, and recipes.
 
 To execute the bundle again against the existing database:
 

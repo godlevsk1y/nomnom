@@ -55,6 +55,7 @@ public static class AppExtensions
 
         app.MapProductsEndpoints();
         app.MapDishesEndpoints();
+        app.MapRecipesEndpoints();
 
         if (!app.Environment.IsProduction())
         {

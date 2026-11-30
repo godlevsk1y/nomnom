@@ -1,3 +1,4 @@
+using CatalogService.Core.Features.Recipes;
 using Dapper;
 using Godleback.Shared.Core.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -12,6 +13,7 @@ public static class DependencyInjectionExtensions
         DefaultTypeMap.MatchNamesWithUnderscores = true;
         services.AddHandlersAndValidators(typeof(DependencyInjectionExtensions).Assembly);
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<RecipeCleanup>();
         return services;
     }
 }

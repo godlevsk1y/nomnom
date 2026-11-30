@@ -204,9 +204,17 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<Guid>("DishId")
                         .HasColumnType("uuid")
                         .HasColumnName("dish_id");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "CatalogService.Domain.Models.Recipe.Name#CatalogName", b1 =>
                         {
@@ -231,6 +239,9 @@ namespace CatalogService.Infrastructure.Postgres.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt")
+                        .HasFilter("deleted_at IS NOT NULL");
 
                     b.HasIndex("DishId");
 
