@@ -14,6 +14,8 @@ internal sealed class ApiSession(AuthApiClient authApi, string token, Cancellati
     public HttpRequestMessage CreateRequest(HttpMethod method, string path) =>
         ApiClient.CreateAuthorizedRequest(method, path, token);
 
+    public Task RefreshRoleAsync() => RefreshAccessAsync();
+
     public async Task<T> SendAsync<T>(ApiClient api, HttpRequestMessage request, HttpStatusCode successStatus) where T : class
     {
         sessionClosed.ThrowIfCancellationRequested();
@@ -36,9 +38,10 @@ internal sealed class ApiSession(AuthApiClient authApi, string token, Cancellati
         }
     }
 
-    private async Task RefreshAccessAsync(ApiException denial)
+    private async Task RefreshAccessAsync(ApiException? denial = null)
     {
-        AccessMessageChanged?.Invoke(denial.Message);
+        sessionClosed.ThrowIfCancellationRequested();
+        AccessMessageChanged?.Invoke(denial?.Message ?? string.Empty);
         try
         {
             var session = await authApi.GetCurrentSessionAsync(token, sessionClosed);
@@ -50,12 +53,15 @@ internal sealed class ApiSession(AuthApiClient authApi, string token, Cancellati
             sessionClosed.ThrowIfCancellationRequested();
             if (exception.StatusCode == HttpStatusCode.Unauthorized)
                 SessionEnded?.Invoke(exception.Message);
-            else
+            else if (denial is not null)
             {
                 AccessMessageChanged?.Invoke($"{denial.Message} {exception.Message}");
                 if (denial.CurrentRole is AccountRole.Administrator or AccountRole.Manager or AccountRole.Chef)
                     RoleRefreshed?.Invoke(denial.CurrentRole);
             }
+
+            if (denial is null)
+                throw;
         }
     }
 }

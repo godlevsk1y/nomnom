@@ -50,7 +50,7 @@
                 </TabControl.Resources>
                 <TabItem x:Name="ProductsTab" Header="Продукты" />
                 <TabItem x:Name="DishesTab" Header="Блюда" />
-                <TabItem Header="Рецепты" />
+                <TabItem x:Name="RecipesTab" Header="Рецепты" />
                 <TabItem x:Name="UsersTab" Header="Пользователи" />
             </TabControl>
         </Border>
