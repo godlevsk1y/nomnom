@@ -7,7 +7,7 @@
 
         <IsPackable>true</IsPackable>
         <PackageId>Godleback.Nomnom.Shared.IntegrationEvents</PackageId>
-        <Version>1.0.4-rmq.1</Version>
+        <Version>1.0.4-rmq.2</Version>
         <Description>Integration event contracts for NomNom services.</Description>
         <RepositoryUrl>https://github.com/godlevsk1y/nomnom</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
