@@ -1,4 +1,5 @@
 using System.Globalization;
+using CatalogService.Core.Messaging;
 using CatalogService.Web.Configuration;
 using CatalogService.Web.Logging;
 using Serilog;
@@ -16,6 +17,8 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddProgramDependencies(builder.Configuration);
+
+    builder.Host.AddWolverine(builder.Configuration);
 
     var app = builder.Build();
 
