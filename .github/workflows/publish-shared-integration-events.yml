@@ -33,5 +33,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          dotnet nuget push "$RUNNER_TEMP/shared-package"/Shared.IntegrationEvents.*.nupkg \
+          dotnet nuget push "$RUNNER_TEMP/shared-package"/Godleback.Nomnom.Shared.IntegrationEvents.*.nupkg \
             --source github --api-key "$GITHUB_TOKEN"
