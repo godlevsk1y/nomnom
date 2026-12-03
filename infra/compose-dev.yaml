@@ -151,7 +151,7 @@ services:
       DOTNET_ENVIRONMENT: Development
       ConnectionStrings__Database: >-
         Host=postgres;Database=${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env};Username=${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env};Password="${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
-      ConnectionStrings__RabbitMq: ampq://guest:guest@rabbitmq:5672
+      ConnectionStrings__RabbitMq: amqp://guest:guest@rabbitmq:5672
       AuthServiceOptions__BaseAddress: http://auth-service:8080
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -257,6 +257,7 @@ services:
 volumes:
   postgres_data:
   seq_data:
+  rabbitmq_data:
 
 secrets:
   github_nuget_credentials:
