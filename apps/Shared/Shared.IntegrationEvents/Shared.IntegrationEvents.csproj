@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+
+        <IsPackable>true</IsPackable>
+        <PackageId>Godleback.Nomnom.Shared.IntegrationEvents</PackageId>
+        <Version>1.0.0</Version>
+        <Description>Integration event contracts for NomNom services.</Description>
+        <RepositoryUrl>https://github.com/godlevsk1y/nomnom</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+    </PropertyGroup>
+</Project>
