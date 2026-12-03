@@ -1,3 +1,4 @@
+using CatalogService.Core;
 using CatalogService.Core.Database;
 using CatalogService.Core.Features.Dishes;
 using CatalogService.Core.Features.Products;
@@ -15,7 +16,7 @@ public static class DependencyInjectionExtensions
 {
     public static IServiceCollection AddPostgresInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString(nameof(CatalogServiceDbContext));
+        var connectionString = configuration.GetConnectionString(ConnectionStringNames.Database);
 
         services.AddSingleton<NpgsqlDataSource>(sp =>
         {

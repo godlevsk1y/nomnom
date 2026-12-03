@@ -38,6 +38,29 @@ services:
       - "${SEQ_HOST:-127.0.0.1}:${SEQ_PORT:-5341}:80"
     volumes:
       - seq_data:/data
+    
+  rabbitmq:
+    container_name: rabbitmq
+    image: rabbitmq:4-management-alpine
+    
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      
+    restart: always
 
   auth-migrations:
     container_name: auth-migrations
@@ -48,7 +71,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__AuthServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env};Username=${AUTH_DB_USER:?Set AUTH_DB_USER in .env};Password="${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -69,7 +92,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__AuthServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${AUTH_DB_NAME:?Set AUTH_DB_NAME in .env};Username=${AUTH_DB_USER:?Set AUTH_DB_USER in .env};Password="${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -105,7 +128,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__CatalogServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env};Username=${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env};Password="${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -126,8 +149,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__CatalogServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env};Username=${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env};Password="${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}"
+      ConnectionStrings__RabbitMq: ampq://guest:guest@rabbitmq:5672
       AuthServiceOptions__BaseAddress: http://auth-service:8080
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -136,6 +160,8 @@ services:
         condition: service_completed_successfully
       seq:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
     ports:
       - "${CATALOG_API_HOST:-127.0.0.1}:${CATALOG_API_PORT:-5102}:8080"
     healthcheck:
@@ -153,6 +179,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+      
   file-migrations:
     container_name: file-migrations
     build:
@@ -162,7 +189,7 @@ services:
       secrets:
         - github_nuget_credentials
     environment:
-      ConnectionStrings__FileServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${FILE_DB_NAME:?Set FILE_DB_NAME in .env};Username=${FILE_DB_USER:?Set FILE_DB_USER in .env};Password="${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
@@ -184,7 +211,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ENVIRONMENT: Development
       AuthServiceOptions__BaseAddress: http://auth-service:8080
-      ConnectionStrings__FileServiceDbContext: >-
+      ConnectionStrings__Database: >-
         Host=postgres;Database=${FILE_DB_NAME:?Set FILE_DB_NAME in .env};Username=${FILE_DB_USER:?Set FILE_DB_USER in .env};Password="${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}"
       Seq__ServerUrl: http://seq:80
       Serilog__WriteTo__1__Args__serverUrl: http://seq:80
