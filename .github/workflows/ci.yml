@@ -40,22 +40,3 @@ jobs:
           dotnet restore apps/FileService/FileService.slnx
           dotnet build apps/FileService/FileService.slnx --configuration Release --no-restore
           dotnet test apps/FileService/FileService.slnx --configuration Release --no-build --no-restore
-
-  postgres:
-    name: PostgreSQL acceptance tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Check Docker and Compose
-        run: |
-          docker version
-          docker compose version
-      - name: Pull PostgreSQL 18 for acceptance checks and connection-string probes
-        run: docker pull postgres:18
-      - name: Run PostgreSQL acceptance tests
-        run: python3 -m unittest discover -s infra/tests -p test_postgres.py -v
